@@ -73,7 +73,7 @@ function pgLogin(){
 /* ---------- importar resultados ---------- */
 function pgImportar(){
   var provasOpts = DB.provas.slice().reverse().map(function(p){ return [p.id, dmy(p.data).d + ' ' + dmy(p.data).m + ' · ' + p.nome]; });
-  shell('importar', '<div class="row"><h1>Importar resultados</h1><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></div>' +
+  shell('importar', '<div class="row"><h1>Importar resultados</h1><span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost small" href="#/admin/pass">Mudar palavra-passe</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div>' +
     '<div class="grid2"><div class="panel form">' +
     '<label for="ip">Prova</label><select id="ip">' + opts(provasOpts, (DB.provas.filter(isPast).slice(-1)[0] || {}).id) + '</select>' +
     '<label for="id">Distância</label><select id="id"></select>' +
@@ -132,7 +132,7 @@ function pgProvas(sub){
     var dm = dmy(p.data);
     return '<a href="#/admin/provas/' + p.id + '"><span><b>' + esc(p.nome) + '</b><br><span class="mute" style="font-size:13px">' + dm.d + ' ' + dm.m + ' · ' + esc(p.local) + ' · ' + esc(p.distancias.map(function(d){ return d.dist; }).join(', ')) + '</span></span><span class="mute">Editar</span></a>';
   }).join('');
-  shell('provas', '<div class="row"><h1>Provas</h1><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></div><div class="grid2">' +
+  shell('provas', '<div class="row"><h1>Provas</h1><span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost small" href="#/admin/pass">Mudar palavra-passe</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div><div class="grid2">' +
     '<div class="panel form"><h2>Nova prova</h2><label for="nd">Data</label><input id="nd" type="date"><label for="nn">Nome</label><input id="nn"><label for="nl">Localidade</label><input id="nl">' +
     '<label for="nt">Tipo</label><select id="nt">' + opts(TIPOS) + '</select>' +
     distBuilder('nds', 'Distâncias') + '<button class="btn" id="nb">Criar prova</button><div id="nm"></div></div>' +
@@ -197,7 +197,7 @@ function pgAtletasAdm(sub){
   if (sub === 'ficha') return pgFicha();
   if (sub) return pgAtletaEdit(sub);
   var list = DB.atletas.map(function(a){ return '<a href="#/admin/atletas/' + a.id + '"><span><b>' + esc(a.nome) + '</b> <span class="mute">' + esc(a.escalao || '') + (a.menor ? ' · menor (iniciais)' : '') + '</span></span><span class="mute">Editar</span></a>'; }).join('');
-  shell('atletas', '<div class="row"><h1>Atletas</h1><span style="display:flex;gap:8px"><a class="btn small" href="#/admin/atletas/ficha">Ficha da equipa (DN, CC, NIF)</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div><div class="grid2">' +
+  shell('atletas', '<div class="row"><h1>Atletas</h1><span style="display:flex;gap:8px"><a class="btn small" href="#/admin/atletas/ficha">Ficha da equipa (DN, CC, NIF)</a><a class="btn ghost small" href="#/admin/pass">Mudar palavra-passe</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div><div class="grid2">' +
     '<div class="panel form"><h2>Novo atleta</h2><label for="an">Nome (menores: só iniciais)</label><input id="an"><label for="as">Sexo</label><select id="as">' + opts([['M','Masculino'],['F','Feminino']]) + '</select>' +
     '<label for="ae">Escalão</label><input id="ae" placeholder="M40"><label><input type="checkbox" id="am" style="min-height:0;width:auto"> Menor de idade</label>' +
     '<p class="note">Dados privados (só administradores, não aparecem no site)</p><label for="adn">Data de nascimento</label><input id="adn" type="date"><label for="acc">Cartão de Cidadão</label><input id="acc"><label for="anf">NIF</label><input id="anf" inputmode="numeric">' +
@@ -277,7 +277,7 @@ function pgFicha(){
 function pgSocial(){
   var sb = sbClient();
   var provasOpts = [['','(sem prova)']].concat(DB.provas.slice().reverse().map(function(p){ return [p.id, p.nome]; }));
-  shell('social', '<div class="row"><h1>Redes sociais</h1><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></div>' +
+  shell('social', '<div class="row"><h1>Redes sociais</h1><span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost small" href="#/admin/pass">Mudar palavra-passe</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div>' +
     '<div style="display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px" class="soc">' +
     '<div class="panel form"><h2>Nova publicação</h2><label for="sp">Prova</label><select id="sp">' + opts(provasOpts) + '</select>' +
     '<label for="sr">Onde</label><select id="sr">' + opts([['Instagram e Facebook','Instagram e Facebook'],['Instagram · story','Instagram · story'],['Facebook','Facebook']]) + '</select>' +
@@ -334,6 +334,7 @@ A.route = function(parts){
     var page = parts[0] || '';
     if (!session) return pgLogin();
     if (page === 'sair') return sb.auth.signOut().then(function(){ session = null; location.hash = '#/epoca'; });
+    if (page === 'pass') return A.setPassword();
     if (page === 'provas') return pgProvas(parts[1]);
     if (page === 'atletas') return pgAtletasAdm(parts[1]);
     if (page === 'social') return pgSocial();
