@@ -40,18 +40,11 @@ create table if not exists publicacoes (
   rede text, titulo text, legenda text, imagem text
 );
 
--- Segurança (RLS): o público só lê; só quem tem sessão escreve; dados privados e publicações só com sessão.
+-- Segurança: ligar o RLS. As regras de acesso (quem lê e quem escreve) estão no ficheiro 02_contas_e_acessos.sql.
+-- ATENÇÃO: depois de correr o 02, não voltes a correr o bloco de políticas de versões antigas deste ficheiro (abririam a leitura ao público).
 do $$ declare t text; begin
   foreach t in array array['atletas','provas','distancias','inscricoes','resultados','dados_privados','publicacoes'] loop
     execute format('alter table %I enable row level security', t);
-  end loop;
-  foreach t in array array['atletas','provas','distancias','inscricoes','resultados'] loop
-    execute format('drop policy if exists "ler publico" on %I', t);
-    execute format('create policy "ler publico" on %I for select to anon, authenticated using (true)', t);
-  end loop;
-  foreach t in array array['atletas','provas','distancias','inscricoes','resultados','dados_privados','publicacoes'] loop
-    execute format('drop policy if exists "admin escreve" on %I', t);
-    execute format('create policy "admin escreve" on %I for all to authenticated using (true) with check (true)', t);
   end loop;
 end $$;
 

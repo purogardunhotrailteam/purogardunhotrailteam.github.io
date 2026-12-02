@@ -1,9 +1,10 @@
-/* Puro Gardunho Trail Team: site público. Dados em data/epoca.json. */
+/* Puro Gardunho Trail Team: app privada da equipa. Entrada com conta (email + palavra-passe), dados no Supabase. */
 'use strict';
 var DB = null;
 var MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 var main = document.getElementById('main');
-var state = { calTab: 'prox', calPage: 0 };
+var state = { calTab: 'prox', calPage: 0, alertOpen: false, menuOpen: false };
+var ME = null, SESSION = null;
 /* convite ou recuperação de palavra-passe vindos do email do Supabase */
 var AUTH_IN_URL = /access_token=|type=(invite|recovery)/.test(location.hash);
 
@@ -16,6 +17,8 @@ function atleta(id){ return DB.atletas.find(function(a){ return a.id === id; });
 function prova(id){ return DB.provas.find(function(p){ return p.id === id; }); }
 function iniciais(n){ return n.split(' ').map(function(w){ return w[0]; }).join('').replace(/\./g,'').slice(0,2); }
 function photo(a){ return (!a.menor && a.foto) ? '<img src="'+esc(a.foto)+'" alt="Foto de '+esc(a.nome)+'">' : ''; }
+function P(a){ return 'P' + pct(a); }
+function primeiro(n){ return String(n||'').trim().split(' ')[0]; }
 function plural(n, s, p){ return n + ' ' + (n === 1 ? s : p); }
 function resOf(pid){ return DB.resultados.filter(function(r){ return r.prova === pid; }); }
 
@@ -40,48 +43,129 @@ function distLines(p){
   }).join('');
 }
 
-/* ---------- páginas ---------- */
-function pgEntrada(){
-  return '<section class="entrada" aria-label="Entrada">' +
-    '<img src="assets/serra.png" alt="Serras em camadas, a imagem da Puro Gardunho">' +
-    '<span class="logo big"><span class="logo-name">PURO GARDUNHO</span><span class="logo-sub"><i></i>TRAIL TEAM<i></i></span></span>' +
-    '<h1 class="claim">Somos da Gardunha.</h1>' +
-    '<p>Atletas, provas e resultados da equipa do Fundão.</p>' +
-    '<div class="btns"><a class="btn" href="#/epoca">Entrar no site</a></div></section>';
+/* ---------- entrada: login, criar conta, à espera ---------- */
+function authShell(inner){
+  document.getElementById('top').hidden = true; document.getElementById('dock').hidden = true; document.getElementById('adock').hidden = true;
+  document.querySelector('.valores').hidden = false;
+  main.innerHTML = '<section class="entrada" aria-label="Entrada">' +
+    '<img src="assets/serra.png" alt="" aria-hidden="true">' +
+    '<span class="logo big"><span class="logo-name">PURO GARDUNHO</span><span class="logo-sub"><i></i>TRAIL TEAM<i></i></span></span>' + inner + '</section>';
+}
+function amsg(el, text, ok){ el.innerHTML = '<div class="msg' + (ok ? ' ok' : '') + '" role="status">' + esc(text) + '</div>'; }
+function pgEntrar(modo){
+  var criar = modo === 'criar';
+  authShell('<div class="authbox"><div class="seg" role="group" aria-label="Entrar ou criar conta">' +
+    '<button type="button" data-auth="entrar" aria-pressed="'+(!criar)+'">Entrar</button><button type="button" data-auth="criar" aria-pressed="'+criar+'">Criar conta</button></div>' +
+    '<form class="form" id="af">' + (criar ? '<label for="an">O teu nome</label><input id="an" autocomplete="name" required>' : '') +
+    '<label for="ae">Email</label><input id="ae" type="email" autocomplete="username" required>' +
+    '<label for="ap">Palavra-passe' + (criar ? ' (mínimo 8 caracteres)' : '') + '</label><input id="ap" type="password" minlength="'+(criar?8:1)+'" autocomplete="'+(criar?'new-password':'current-password')+'" required>' +
+    '<button class="btn" type="submit">' + (criar ? 'Criar conta' : 'Entrar') + '</button><div id="am"></div></form>' +
+    (criar ? '<p class="note">Depois de criares a conta, um administrador da equipa aprova o acesso e liga-te ao teu nome no plantel.</p>' : '<button class="btn ghost small" id="afg" type="button">Esqueci-me da palavra-passe</button>') + '</div>');
+  var sb = sbClient();
+  document.getElementById('af').addEventListener('submit', function(e){
+    e.preventDefault();
+    var am = document.getElementById('am'), em = document.getElementById('ae').value.trim(), pw = document.getElementById('ap').value;
+    if (criar) {
+      sb.auth.signUp({ email: em, password: pw, options: { data: { nome: document.getElementById('an').value.trim() }, emailRedirectTo: location.origin + location.pathname } }).then(function(r){
+        if (r.error) return amsg(am, /registered|already/i.test(r.error.message) ? 'Este email já tem conta. Usa "Entrar".' : 'Não foi possível criar a conta: ' + r.error.message);
+        if (r.data.session) return boot();
+        amsg(am, 'Conta criada. Enviámos-te um email para confirmares o endereço; depois entra e aguarda a aprovação.', true);
+      });
+    } else {
+      sb.auth.signInWithPassword({ email: em, password: pw }).then(function(r){
+        if (r.error) return amsg(am, 'Email ou palavra-passe errados.');
+        boot();
+      });
+    }
+  });
+  var fg = document.getElementById('afg');
+  if (fg) fg.addEventListener('click', function(){
+    var em = document.getElementById('ae').value.trim(), am = document.getElementById('am');
+    if (!em) return amsg(am, 'Escreve primeiro o teu email.');
+    sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname }).then(function(){ amsg(am, 'Se o email tiver conta, vais receber um link para definir nova palavra-passe.', true); });
+  });
+}
+function pgEspera(estado){
+  var rec = estado === 'recusado';
+  authShell('<div class="authbox"><h1 style="font-size:26px">' + (rec ? 'Acesso não aprovado' : 'À espera de aprovação') + '</h1>' +
+    '<p>' + (rec ? 'Esta conta não foi aprovada. Fala com a direção da equipa.' : 'A tua conta está criada. Assim que um administrador a aprovar e a ligar ao teu nome no plantel, tens acesso aos resultados e ao calendário.') + '</p>' +
+    '<p class="mute" style="font-size:13px;margin:0">' + esc(SESSION.user.email) + '</p>' +
+    '<div class="btns"><button class="btn" id="aver" type="button">Verificar outra vez</button><button class="btn ghost" id="asair" type="button">Terminar sessão</button></div></div>');
+  document.getElementById('aver').addEventListener('click', boot);
+  document.getElementById('asair').addEventListener('click', sair);
+}
+function sair(){ sbClient().auth.signOut().then(function(){ ME = null; SESSION = null; DB = null; location.hash = ''; boot(); }); }
+
+function pgPalavraPasse(){
+  return '<div class="panel authpanel"><h1 style="font-size:28px">Palavra-passe</h1>' +
+    '<form class="form" id="sf" style="margin-top:16px"><label for="p1">Nova palavra-passe (mínimo 8 caracteres)</label><input id="p1" type="password" minlength="8" autocomplete="new-password" required>' +
+    '<label for="p2">Repetir</label><input id="p2" type="password" minlength="8" autocomplete="new-password" required><button class="btn" type="submit">Guardar</button><div id="sfm"></div></form></div>';
+}
+function wirePalavraPasse(){
+  document.getElementById('sf').addEventListener('submit', function(e){
+    e.preventDefault(); var p1 = document.getElementById('p1').value, sfm = document.getElementById('sfm');
+    if (p1 !== document.getElementById('p2').value) return amsg(sfm, 'As palavras-passe não são iguais.');
+    sbClient().auth.updateUser({ password: p1 }).then(function(r){ if (r.error) return amsg(sfm, 'Não foi possível guardar: ' + r.error.message); amsg(sfm, 'Palavra-passe guardada.', true); setTimeout(function(){ location.hash = '#/pessoal'; boot(); }, 700); });
+  });
 }
 
-function pgEpoca(){
+/* ---------- área pessoal ---------- */
+function alertasEquipa(){
+  var out = [];
+  DB.provas.filter(function(p){ return !isPast(p); }).forEach(function(p){
+    var ds = p.distancias.filter(function(d){ return distStatus(d).alerta; });
+    if (ds.length) out.push({ p: p, ds: ds });
+  });
+  return out;
+}
+function cardAlertas(){
+  var al = alertasEquipa(); if (!al.length) return '';
+  var n = al.length;
+  var txt = n + ' ' + (n === 1 ? 'prova sem classificação coletiva' : 'provas sem classificação coletiva') + ', vê aqui onde podes ajudar a fechar a equipa.';
+  var lista = al.map(function(x){
+    var dm = dmy(x.p.data);
+    return '<a class="al" href="#/prova/'+x.p.id+'"><span class="d">'+dm.d+' '+dm.m+'</span><span><b>'+esc(x.p.nome)+'</b>' + x.ds.map(function(d){ var s = distStatus(d); return '<span class="warn">'+esc(d.dist)+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+'</span>'; }).join('') + '</span></a>';
+  }).join('');
+  return '<details class="alertas" id="alertas"'+(state.alertOpen?' open':'')+'><summary><span class="dot"></span><span>'+esc(txt)+'</span></summary><div class="allist">'+lista+'</div></details>';
+}
+function pgPessoal(){
+  var me = ME.atleta, fut = DB.provas.filter(function(p){ return !isPast(p); });
+  var ola = '<div class="ola"><span class="mute">Olá,</span><h1>'+esc(primeiro(me ? me.nome : (ME.perfil.nome_pedido || ME.perfil.email)))+'</h1></div>';
+  var season = '<div class="season"><img src="assets/serra.png" alt="" aria-hidden="true"><span class="sl">Época</span><span class="sv">'+esc(DB.epoca)+'</span></div>';
+  var out = ola + season + cardAlertas();
+  if (!me) return out + '<div class="panel empty"><b>A tua conta ainda não está ligada a um atleta</b><span class="mute">Um administrador faz essa ligação em Administração, Contas.</span></div>';
+  var rs = DB.resultados.filter(function(r){ return r.atleta === me.id; }).sort(function(x,y){ return prova(x.prova).data < prova(y.prova).data ? -1 : 1; });
+  if (!rs.length) return out + '<div class="panel empty"><b>Ainda sem resultados nesta época</b><span class="mute">Quando as provas forem importadas, aparecem aqui.</span></div>';
+  var best = rs.slice().sort(function(a,b){ return pct(b.geral) - pct(a.geral) || a.geral[0] - b.geral[0]; })[0], bp = prova(best.prova);
+  out += '<section aria-label="Melhor resultado"><h2 class="sec">O teu melhor resultado</h2><a class="best" href="#/prova/'+bp.id+'"><span class="bl">'+esc(bp.nome)+' · '+esc(best.dist)+'</span>' +
+    '<span class="bg"><b>'+best.geral[0]+'.º</b><span>na geral, de '+best.geral[1]+'</span></span>' +
+    '<span class="bm"><span><b>'+best.escalao[0]+'.º</b>escalão '+esc(best.escalao[2])+'</span><span><b>'+P(best.geral)+'</b>percentil</span><span><b>'+esc(best.tempo)+'</b>tempo</span></span></a></section>';
+  var last = rs.slice(-3).reverse().map(function(r){
+    var p = prova(r.prova), dm = dmy(p.data);
+    return '<a class="rc" href="#/prova/'+p.id+'"><span class="rh"><span class="mute">'+dm.d+' '+dm.m+' · '+esc(r.dist)+'</span><b>'+esc(p.nome)+'</b><span class="rt">'+esc(r.tempo)+'</span></span>' +
+      '<span class="r3"><span><i>Geral</i><b>'+r.geral[0]+'.º</b><em>('+P(r.geral)+')</em></span><span><i>Género</i><b>'+r.genero[0]+'.º</b><em>('+P(r.genero)+')</em></span><span><i>Escalão</i><b>'+r.escalao[0]+'.º</b><em>('+P(r.escalao)+')</em></span></span></a>';
+  }).join('');
+  out += '<section aria-label="Últimas classificações"><div class="row"><h2 class="sec">Últimas classificações</h2><a class="mute" href="#/atleta/'+me.id+'" style="font-size:13px">Ver todas</a></div><div class="rcs">'+last+'</div></section>';
+  return out + '<p class="note">P98 = melhor que 98% dos participantes. Calculado à geral, por género e por escalão.</p>';
+}
+
+/* ---------- equipa ---------- */
+function pgEquipa(){
   var past = DB.provas.filter(isPast), fut = DB.provas.filter(function(p){ return !isPast(p); });
-  var tl = past.slice(-3).concat(fut.slice(0,7));
-  var cards = tl.map(function(p){
+  var cols = []; past.forEach(function(p){ p.distancias.forEach(function(d){ if (d.coletiva) cols.push({p:p,d:d}); }); });
+  var best = cols.slice().sort(function(a,b){ return a.d.coletiva.lugar / a.d.coletiva.total - b.d.coletiva.lugar / b.d.coletiva.total; })[0];
+  var gold = best ? '<a class="gold" href="#/prova/'+best.p.id+'"><span class="gl">Melhor da época · classificação coletiva</span><span class="gv">'+best.d.coletiva.lugar+'.º <small>de '+best.d.coletiva.total+' equipas</small></span><span class="gs">'+esc(best.p.nome)+' · '+esc(best.d.dist)+'</span></a>' : '';
+  var tl = past.slice(-3).concat(fut.slice(0,7)).map(function(p){
     var dm = dmy(p.data), pastP = isPast(p);
     return '<a class="tl'+(pastP?' past':'')+'" href="#/prova/'+p.id+'"><span class="d">'+dm.d+' '+dm.m+'</span><span class="n">'+esc(p.nome)+'</span><span class="s">'+esc(p.distancias.map(function(d){return d.dist;}).join(' · '))+'</span>' +
       '<span class="end">' + (pastP ? '<b>'+esc(pastSummary(p))+'</b>' : distLines(p)) + '</span></a>';
   }).join('');
-  var res = DB.resultados;
-  var podG = res.filter(function(r){ return r.geral[0] <= 3; });
-  var podE = res.filter(function(r){ return r.escalao[0] <= 3; });
-  var porProva = {}; podE.forEach(function(r){ var n = prova(r.prova).nome; porProva[n] = (porProva[n]||0)+1; });
-  var podESub = Object.keys(porProva).map(function(k){ return k + ' ' + porProva[k]; }).join(' · ');
-  var podGSub = podG.map(function(r){ return atleta(r.atleta).nome + ' · ' + prova(r.prova).nome; }).join(' · ') || 'Ainda nenhum';
-  var next = fut[0];
-  var nextSub = next ? next.distancias.map(function(d){ return d.dist + ' · ' + plural(d.inscritos.length,'inscrito','inscritos'); }).join(' · ') : '';
-  var cols = []; past.forEach(function(p){ p.distancias.forEach(function(d){ if (d.coletiva) cols.push({p:p,d:d}); }); });
-  var lastCol = cols[cols.length-1];
-  var best = cols.slice().sort(function(a,b){ return a.d.coletiva.lugar - b.d.coletiva.lugar; })[0];
-  var alertas = fut.filter(function(p){ return p.distancias.some(function(d){ return distStatus(d).alerta; }); }).length;
-  var feitas = past.filter(function(p){ return resOf(p.id).length; }).length;
-  var tiles =
-    '<div class="tile season"><img src="assets/serra.png" alt=""><span class="v">Época '+esc(DB.epoca)+'</span></div>' +
-    (next ? '<a class="tile dark" href="#/prova/'+next.id+'"><span class="l">Próxima · '+dmy(next.data).d+' '+dmy(next.data).m+'</span><span class="v">'+esc(next.nome)+'</span><span class="s">'+esc(nextSub)+'</span></a>' : '') +
-    (lastCol ? '<a class="tile orange" href="#/prova/'+lastCol.p.id+'"><span class="l">Classificação coletiva · '+esc(lastCol.p.nome)+'</span><span class="v">'+lastCol.d.coletiva.lugar+'.º de '+lastCol.d.coletiva.total+'</span><span class="s">Melhor: '+best.d.coletiva.lugar+'.º de '+best.d.coletiva.total+' · '+esc(best.p.nome)+'</span></a>' : '') +
-    '<a class="tile" href="#/atletas"><span class="l">Atletas</span><span class="v">'+DB.atletas.filter(function(a){return !a.menor;}).length+'</span><span class="s">plantel e páginas individuais</span></a>' +
-    '<a class="tile" href="#/calendario"><span class="l">Participações</span><span class="v">'+res.length+'</span><span class="s">'+plural(feitas,'prova com resultados','provas com resultados')+'</span></a>' +
-    '<div class="tile"><span class="l">Pódios gerais</span><span class="v">'+podG.length+'</span><span class="s">'+esc(podGSub)+'</span></div>' +
-    '<div class="tile"><span class="l">Pódios de escalão</span><span class="v">'+podE.length+'</span><span class="s">'+esc(podESub)+'</span></div>' +
-    '<a class="tile alert" href="#/calendario"><span class="l">Alerta</span><span class="v">'+plural(alertas,'prova','provas')+' sem classificação coletiva garantida</span><span class="s">ver por distância</span></a>';
-  return '<div class="row"><h1>A época, prova a prova</h1><a class="btn ghost small" href="#/calendario">Calendário completo</a></div>' +
-    '<div class="timeline">'+cards+'</div><div class="tiles">'+tiles+'</div>';
+  var res = DB.resultados, feitas = past.filter(function(p){ return resOf(p.id).length; }).length;
+  var podE = res.filter(function(r){ return r.escalao[0] <= 3; }).length, podG = res.filter(function(r){ return r.geral[0] <= 3; }).length;
+  var stats = [[DB.atletas.length,'atletas'],[res.length,'participações'],[feitas,'provas com resultados'],[podE,'pódios de escalão'],[podG,'pódios gerais']].map(function(x){ return '<div class="nm"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>'; }).join('');
+  return '<div class="row"><h1>A equipa</h1><a class="btn ghost small" href="#/atletas">Ver atletas</a></div>' + gold + cardAlertas() +
+    '<section aria-label="Provas da equipa"><h2 class="sec">Provas, antes e depois de hoje</h2><div class="tlscroll">'+tl+'</div></section>' +
+    '<section aria-label="Números"><h2 class="sec">Números da época</h2><div class="nums">'+stats+'</div></section>';
 }
 
 function pgAtletas(){
@@ -165,37 +249,62 @@ function pgProva(id){
   var fotos = p.fotos ? '<a class="btn ghost" href="'+esc(p.fotos)+'" target="_blank" rel="noopener">Ver as fotos da prova</a>' : '';
   return head + '<div class="dists">'+blocks+'</div>' + fotos + (pastP && rs.length ? '<p class="note">Clica num nome para ver os percentis na página do atleta.</p>' : '');
 }
-function pgNotFound(){ return '<div class="empty"><h1>Página não encontrada</h1><a class="btn" href="#/epoca">Voltar à época</a></div>'; }
+function pgNotFound(){ return '<div class="empty"><h1>Página não encontrada</h1><a class="btn" href="#/pessoal">Voltar à época</a></div>'; }
 
 /* ---------- router ---------- */
+function renderHeader(){
+  var sb = ME && ME.atleta ? iniciais(ME.atleta.nome) : (ME ? iniciais(ME.perfil.nome_pedido || ME.perfil.email || '?') : '');
+  var n = alertasEquipa().length, adm = ME.perfil.papel === 'admin';
+  var hr = document.getElementById('hdr-r');
+  hr.innerHTML = '<button class="ibtn" id="bell" type="button" aria-label="Alertas da equipa: '+n+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>' + (n ? '<span class="cnt">'+n+'</span>' : '') + '</button>' +
+    '<button class="ibtn av" id="avbtn" type="button" aria-haspopup="true" aria-expanded="'+state.menuOpen+'" aria-label="Conta">'+esc(sb)+'</button>' +
+    '<div class="menu" id="menu"'+(state.menuOpen?'':' hidden')+'><span class="mute mi">'+esc(ME.perfil.email || '')+'</span>' + (adm ? '<a href="#/admin">Administração</a>' : '') + '<a href="#/palavra-passe">Alterar palavra-passe</a><button type="button" id="msair">Terminar sessão</button></div>';
+  document.getElementById('bell').addEventListener('click', function(){ state.alertOpen = true; state.menuOpen = false; if (location.hash === '#/pessoal') route(); else location.hash = '#/pessoal'; setTimeout(function(){ var el = document.getElementById('alertas'); if (el) { el.open = true; el.scrollIntoView({ block: 'center' }); } }, 30); });
+  document.getElementById('avbtn').addEventListener('click', function(e){ e.stopPropagation(); state.menuOpen = !state.menuOpen; document.getElementById('menu').hidden = !state.menuOpen; this.setAttribute('aria-expanded', state.menuOpen); });
+  document.getElementById('msair').addEventListener('click', sair);
+}
 function route(){
-  if (AUTH_IN_URL && window.PGAdmin) { AUTH_IN_URL = false; return window.PGAdmin.setPassword(); }
+  if (!ME || ME.perfil.estado !== 'ativo' || !DB) return;
   var h = location.hash.replace(/^#\/?/, '').split('/'), page = h[0] || '';
+  if (!page) { location.hash = ME.atleta ? '#/pessoal' : '#/equipa'; return; }
+  if (page === 'admin') {
+    if (ME.perfil.papel !== 'admin') { location.hash = '#/pessoal'; return; }
+    document.querySelector('.valores').hidden = true;
+    document.getElementById('top').hidden = false; renderHeader();
+    return window.PGAdmin ? window.PGAdmin.route(h.slice(1)) : (main.innerHTML = '<div class="empty"><h1>Administração indisponível</h1></div>');
+  }
   var html, nav = page;
-  if (!page) html = pgEntrada();
-  else if (page === 'epoca') html = pgEpoca();
-  else if (page === 'atletas') html = pgAtletas();
-  else if (page === 'atleta') { html = pgAtleta(h[1]); nav = 'atletas'; }
+  if (page === 'pessoal') html = pgPessoal();
+  else if (page === 'equipa') html = pgEquipa();
+  else if (page === 'atletas') { html = pgAtletas(); nav = 'equipa'; }
+  else if (page === 'atleta') { html = pgAtleta(h[1]); nav = (ME.atleta && ME.atleta.id === h[1]) ? 'pessoal' : 'equipa'; }
   else if (page === 'calendario') html = pgCalendario();
   else if (page === 'prova') { html = pgProva(h[1]); nav = 'calendario'; }
-  else if (page === 'admin') { return window.PGAdmin ? window.PGAdmin.route(h.slice(1)) : (main.innerHTML = '<div class="empty"><h1>Administração indisponível</h1></div>'); }
+  else if (page === 'palavra-passe') { html = pgPalavraPasse(); nav = ''; }
   else html = pgNotFound();
-  var inside = !!page;
-  document.getElementById('top').hidden = !inside;
-  document.getElementById('dock').hidden = !inside;
+  document.querySelector('.valores').hidden = false;
+  document.getElementById('top').hidden = false;
+  document.getElementById('dock').hidden = false;
   document.getElementById('adock').hidden = true;
+  renderHeader();
   main.innerHTML = html;
-  document.querySelectorAll('.dock a').forEach(function(a){ if (a.dataset.nav === nav) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
-  var t = { epoca:'Época', atletas:'Atletas', atleta:'Atleta', calendario:'Calendário', prova:'Prova' }[page];
+  if (page === 'palavra-passe') wirePalavraPasse();
+  document.querySelectorAll('#dock a').forEach(function(a){ if (a.dataset.nav === nav) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  var t = { pessoal:'Pessoal', equipa:'Equipa', atletas:'Atletas', atleta:'Atleta', calendario:'Calendário', prova:'Prova', 'palavra-passe':'Palavra-passe' }[page];
   document.title = (t ? t + ' · ' : '') + 'Puro Gardunho Trail Team';
+  if (page !== 'pessoal' && page !== 'equipa') state.alertOpen = false;
   window.scrollTo(0,0);
 }
 main.addEventListener('click', function(e){
   var b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tab) { state.calTab = b.dataset.tab; state.calPage = 0; route(); }
   if (b.dataset.pg) { state.calPage += +b.dataset.pg; route(); }
+  if (b.dataset.auth) { pgEntrar(b.dataset.auth); }
 });
-window.addEventListener('hashchange', route);
+main.addEventListener('toggle', function(e){ if (e.target.id === 'alertas') state.alertOpen = e.target.open; }, true);
+document.addEventListener('click', function(e){ if (state.menuOpen && !e.target.closest('#menu') && !e.target.closest('#avbtn')) { state.menuOpen = false; var m = document.getElementById('menu'); if (m) m.hidden = true; } });
+window.addEventListener('hashchange', function(){ state.menuOpen = false; route(); });
+
 /* ---------- dados: Supabase se configurado, senão data/epoca.json ---------- */
 var SB = null;
 function sbClient(){
@@ -205,7 +314,7 @@ function sbClient(){
 }
 function loadData(){
   var sb = sbClient();
-  if (!sb) return fetch('data/epoca.json', { cache: 'no-cache' }).then(function(r){ return r.json(); });
+  if (!sb) return Promise.reject(new Error('sem configuração'));
   return Promise.all([
     sb.from('atletas').select('*').eq('ativo', true).order('nome'),
     sb.from('provas').select('*').order('data'),
@@ -231,14 +340,33 @@ function loadData(){
       return { atleta: r.atleta_id, prova: d.prova_id, dist: d.dist, tempo: r.tempo, ritmo: r.ritmo,
         geral: [r.geral_l, r.geral_t], genero: [r.gen_l, r.gen_t], escalao: [r.esc_l, r.esc_t, r.esc_nome || ''] };
     }).filter(function(r){ return r.geral[0] && r.geral[1]; });
-    if (!pv.length) throw new Error('base de dados vazia');
     return { epoca: '2026/27', atletas: at, provas: provas, resultados: resultados };
-  }).catch(function(err){
-    console.warn('Supabase indisponível, a usar data/epoca.json:', err && err.message);
-    return fetch('data/epoca.json', { cache: 'no-cache' }).then(function(r){ return r.json(); });
   });
 }
+
 function reload(){ return loadData().then(function(d){ DB = d; route(); }); }
-reload().catch(function(){
-  main.innerHTML = '<div class="empty"><h1>Não foi possível carregar os dados</h1><span class="mute">Tenta recarregar a página.</span></div>';
-});
+window.PGApp = { reload: reload, boot: function(){ return boot(); }, passwordPage: function(){ return boot(); } };
+/* arranque: sem sessão → entrada; sem aprovação → espera; aprovado → app */
+function boot(){
+  var sb = sbClient();
+  if (!sb) { authShell('<div class="authbox"><h1 style="font-size:24px">App por configurar</h1><p class="mute">Falta ligar o Supabase em config.js.</p></div>'); return Promise.resolve(); }
+  return sb.auth.getSession().then(function(r){
+    SESSION = r.data.session;
+    if (!SESSION) return pgEntrar('entrar');
+    if (AUTH_IN_URL) { AUTH_IN_URL = false; ME = { perfil: { estado: 'ativo', papel: 'atleta', email: SESSION.user.email }, atleta: null }; DB = { epoca: '', atletas: [], provas: [], resultados: [] }; authShell(''); document.getElementById('top').hidden = false; main.innerHTML = pgPalavraPasse(); wirePalavraPasse(); return; }
+    return sb.from('perfis').select('*').eq('user_id', SESSION.user.id).maybeSingle().then(function(pr){
+      var perfil = pr.data || { estado: 'pendente', papel: 'atleta', email: SESSION.user.email };
+      if (perfil.estado !== 'ativo') return pgEspera(perfil.estado);
+      return loadData().then(function(d){
+        DB = d;
+        ME = { perfil: perfil, atleta: perfil.atleta_id ? (d.atletas.find(function(a){ return a.id === perfil.atleta_id; }) || null) : null };
+        document.getElementById('top').hidden = false;
+        route();
+      });
+    });
+  }).catch(function(err){
+    console.warn(err);
+    authShell('<div class="authbox"><h1 style="font-size:24px">Não foi possível carregar</h1><p class="mute">Tenta recarregar a página.</p><button class="btn" onclick="location.reload()">Recarregar</button></div>');
+  });
+}
+document.addEventListener("DOMContentLoaded", boot);

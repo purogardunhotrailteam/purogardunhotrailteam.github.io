@@ -1,0 +1,71 @@
+-- Puro Gardunho · contas e acessos (Supabase)
+-- Correr DEPOIS do 01_esquema_e_dados.sql: Supabase > SQL Editor > New query > colar tudo > Run
+-- Podes correr mais do que uma vez sem estragar nada.
+
+-- 1) Perfis: uma linha por conta (atleta ou administrador)
+create table if not exists perfis (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  nome_pedido text,
+  atleta_id text references atletas(id) on delete set null,
+  papel text not null default 'atleta' check (papel in ('atleta','admin')),
+  estado text not null default 'pendente' check (estado in ('pendente','ativo','recusado')),
+  criado timestamptz not null default now()
+);
+create unique index if not exists perfis_atleta_unico on perfis (atleta_id) where atleta_id is not null;
+alter table perfis enable row level security;
+
+-- 2) Quem é quem (funções usadas pelas regras)
+create or replace function pg_membro() returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from perfis where user_id = auth.uid() and estado = 'ativo');
+$$;
+create or replace function pg_admin() returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from perfis where user_id = auth.uid() and estado = 'ativo' and papel = 'admin');
+$$;
+revoke all on function pg_membro() from public, anon;
+revoke all on function pg_admin() from public, anon;
+grant execute on function pg_membro() to authenticated;
+grant execute on function pg_admin() to authenticated;
+
+-- 3) Cada conta nova cria o seu perfil como PENDENTE (sem acesso até um administrador aprovar)
+create or replace function pg_novo_utilizador() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into perfis (user_id, email, nome_pedido)
+  values (new.id, new.email, nullif(trim(new.raw_user_meta_data->>'nome'), ''))
+  on conflict (user_id) do nothing;
+  return new;
+end $$;
+drop trigger if exists pg_novo_utilizador on auth.users;
+create trigger pg_novo_utilizador after insert on auth.users for each row execute function pg_novo_utilizador();
+
+-- 4) Regras de acesso
+do $$ declare t text; begin
+  -- dados da equipa: só lê quem tem conta aprovada; ninguém sem sessão
+  foreach t in array array['atletas','provas','distancias','inscricoes','resultados'] loop
+    execute format('drop policy if exists "ler publico" on %I', t);
+    execute format('drop policy if exists "membros leem" on %I', t);
+    execute format('create policy "membros leem" on %I for select to authenticated using (pg_membro())', t);
+    execute format('revoke all on %I from anon', t);
+  end loop;
+  -- escrever (e dados privados, publicações): só administradores
+  foreach t in array array['atletas','provas','distancias','inscricoes','resultados','dados_privados','publicacoes'] loop
+    execute format('drop policy if exists "admin escreve" on %I', t);
+    execute format('drop policy if exists "admins escrevem" on %I', t);
+    execute format('create policy "admins escrevem" on %I for all to authenticated using (pg_admin()) with check (pg_admin())', t);
+    execute format('revoke all on %I from anon', t);
+  end loop;
+end $$;
+
+drop policy if exists "ver proprio ou admin" on perfis;
+create policy "ver proprio ou admin" on perfis for select to authenticated using (user_id = auth.uid() or pg_admin());
+drop policy if exists "admin altera perfis" on perfis;
+create policy "admin altera perfis" on perfis for update to authenticated using (pg_admin()) with check (pg_admin());
+revoke all on perfis from anon;
+
+-- 5) As contas que já existem (criadas por convite, antes do registo dos atletas) passam a administradores
+insert into perfis (user_id, email, papel, estado)
+select id, email, 'admin', 'ativo' from auth.users
+on conflict (user_id) do update set papel = 'admin', estado = 'ativo';
+
+-- Confirma: deve aparecer só a tua conta e a do teu colega
+select email, papel, estado from perfis order by criado;

@@ -7,7 +7,7 @@ var session = null;
 function shell(active, html){
   document.getElementById('top').hidden = false;
   document.getElementById('dock').hidden = true;
-  var ad = document.getElementById('adock'); ad.hidden = !session;
+  var ad = document.getElementById('adock'); ad.hidden = false;
   ad.querySelectorAll('a').forEach(function(a){ if (a.dataset.anav === active) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   main.innerHTML = html;
   document.title = 'Administração · Puro Gardunho';
@@ -49,24 +49,38 @@ function readBuilder(id){
 var TIPOS = [['Trail','Trail'],['Atletismo','Atletismo']];
 function distsOf(pid){ var p = prova(pid); return p ? p.distancias : []; }
 
-/* ---------- login ---------- */
-function pgLogin(){
-  shell('', '<div class="panel" style="max-width:440px;margin:40px auto;width:100%"><h1 style="font-size:30px">Administração</h1>' +
-    '<form class="form" id="lf" style="margin-top:16px"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required>' +
-    '<label for="pw">Palavra-passe</label><input id="pw" type="password" autocomplete="current-password" required>' +
-    '<button class="btn" type="submit">Entrar</button><div id="lm"></div></form>' +
-    '<button class="btn ghost small" id="fg" type="button" style="margin-top:12px">Esqueci-me da palavra-passe</button>' +
-    '<p class="note">As contas de administrador são criadas por convite no Supabase.</p></div>');
-  document.getElementById('fg').addEventListener('click', function(){
-    var em = document.getElementById('em').value.trim(), lm = document.getElementById('lm');
-    if (!em) return msg(lm, 'Escreve primeiro o teu email.');
-    sbClient().auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname }).then(function(){ msg(lm, 'Se o email tiver conta, vais receber um link para definir nova palavra-passe.', true); });
-  });
-  document.getElementById('lf').addEventListener('submit', function(e){
-    e.preventDefault();
-    var lm = document.getElementById('lm');
-    sbClient().auth.signInWithPassword({ email: document.getElementById('em').value, password: document.getElementById('pw').value })
-      .then(function(r){ if (r.error) return msg(lm, 'Email ou palavra-passe errados.'); session = r.data.session; location.hash = '#/admin/importar'; });
+/* ---------- contas: aprovar atletas e ligar ao plantel ---------- */
+function pgContas(){
+  var sb = sbClient();
+  sb.from('perfis').select('*').order('criado', { ascending: false }).then(function(r){
+    if (r.error) return shell('contas', '<div class="panel empty"><b>Não foi possível ler as contas</b><span class="mute">' + esc(r.error.message) + '. Confirma que correste o ficheiro 02_contas_e_acessos.sql.</span></div>');
+    var ps = r.data, ligados = ps.filter(function(p){ return p.atleta_id; }).map(function(p){ return p.atleta_id; });
+    var pend = ps.filter(function(p){ return p.estado === 'pendente'; }), resto = ps.filter(function(p){ return p.estado !== 'pendente'; });
+    function linha(p){
+      var livres = DB.atletas.filter(function(a){ return ligados.indexOf(a.id) < 0 || a.id === p.atleta_id; });
+      var optsA = '<option value="">(sem atleta)</option>' + livres.map(function(a){ return '<option value="'+esc(a.id)+'"'+(a.id===p.atleta_id?' selected':'')+'>'+esc(a.nome)+'</option>'; }).join('');
+      var eu = session && p.user_id === session.user.id;
+      return '<div class="conta" data-uid="'+esc(p.user_id)+'"><div class="cinfo"><b>'+esc(p.nome_pedido || p.email)+'</b><span class="mute">'+esc(p.email)+'</span></div>' +
+        '<select class="inp c-at" aria-label="Atleta">'+optsA+'</select>' +
+        '<select class="inp c-pa" aria-label="Papel"'+(eu?' disabled':'')+'><option value="atleta"'+(p.papel==='atleta'?' selected':'')+'>Atleta</option><option value="admin"'+(p.papel==='admin'?' selected':'')+'>Administrador</option></select>' +
+        '<select class="inp c-es" aria-label="Estado"'+(eu?' disabled':'')+'>' + [['pendente','Pendente'],['ativo','Ativo'],['recusado','Recusado']].map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===p.estado?' selected':'')+'>'+o[1]+'</option>'; }).join('') + '</select>' +
+        '<button class="btn small c-ok" type="button">Guardar</button></div>';
+    }
+    shell('contas', '<div class="row"><h1>Contas</h1><span class="mute">' + pend.length + ' à espera de aprovação</span></div>' +
+      '<div class="panel"><h2>À espera de aprovação</h2><div class="contas">' + (pend.length ? pend.map(linha).join('') : '<span class="mute">Nenhuma conta pendente.</span>') + '</div>' +
+      '<p class="note">Escolhe o atleta do plantel que corresponde a esta pessoa, passa o estado a Ativo e guarda. Só então a pessoa vê a app.</p></div>' +
+      '<div class="panel"><h2>Contas existentes</h2><div class="contas">' + (resto.length ? resto.map(linha).join('') : '<span class="mute">Ainda sem contas aprovadas.</span>') + '</div><div id="cm"></div></div>');
+    document.querySelectorAll('.contas').forEach(function(box){ box.addEventListener('click', function(e){
+      var b = e.target.closest('.c-ok'); if (!b) return;
+      var row = b.closest('.conta'), cm = document.getElementById('cm') || row;
+      var estado = row.querySelector('.c-es').value, at = row.querySelector('.c-at').value || null;
+      if (estado === 'ativo' && !at && row.querySelector('.c-pa').value !== 'admin') { b.textContent = 'Escolhe o atleta'; setTimeout(function(){ b.textContent = 'Guardar'; }, 1800); return; }
+      b.disabled = true;
+      sb.from('perfis').update({ atleta_id: at, papel: row.querySelector('.c-pa').value, estado: estado }).eq('user_id', row.dataset.uid).then(function(r2){
+        b.disabled = false; b.textContent = r2.error ? 'Erro' : 'Guardado';
+        setTimeout(function(){ if (r2.error) b.textContent = 'Guardar'; else pgContas(); }, 900);
+      });
+    }); });
   });
 }
 
@@ -354,38 +368,16 @@ function pgSocial(){
 }
 
 /* ---------- definir palavra-passe (convite ou recuperação) ---------- */
-A.setPassword = function(){
-  var sb = sbClient();
-  if (!sb) return A.route([]);
-  sb.auth.getSession().then(function(r){
-    session = r.data.session;
-    if (!session) return pgLogin();
-    shell('', '<div class="panel" style="max-width:440px;margin:40px auto;width:100%"><h1 style="font-size:30px">Definir palavra-passe</h1>' +
-      '<form class="form" id="sf" style="margin-top:16px"><label for="p1">Nova palavra-passe (mínimo 8 caracteres)</label><input id="p1" type="password" minlength="8" autocomplete="new-password" required>' +
-      '<label for="p2">Repetir</label><input id="p2" type="password" minlength="8" autocomplete="new-password" required><button class="btn" type="submit">Guardar e entrar</button><div id="sfm"></div></form></div>');
-    document.getElementById('sf').addEventListener('submit', function(e){
-      e.preventDefault(); var p1 = document.getElementById('p1').value, sfm = document.getElementById('sfm');
-      if (p1 !== document.getElementById('p2').value) return msg(sfm, 'As palavras-passe não são iguais.');
-      sb.auth.updateUser({ password: p1 }).then(function(r){ if (r.error) return msg(sfm, 'Não foi possível guardar: ' + r.error.message); location.hash = '#/admin/importar'; });
-    });
-  });
-};
-
-/* ---------- router ---------- */
 A.route = function(parts){
-  var sb = sbClient();
-  if (!sb) { document.getElementById('top').hidden = false; document.getElementById('dock').hidden = true; main.innerHTML = '<div class="panel empty"><h1>Back office por ativar</h1><span class="mute">Falta colar a chave pública do Supabase em config.js.</span></div>'; return; }
-  sb.auth.getSession().then(function(r){
-    session = r.data.session;
-    var page = parts[0] || '';
-    if (!session) return pgLogin();
-    if (page === 'sair') return sb.auth.signOut().then(function(){ session = null; location.hash = '#/epoca'; });
-    if (page === 'pass') return A.setPassword();
-    if (page === 'provas') return pgProvas(parts[1]);
-    if (page === 'atletas') return pgAtletasAdm(parts[1]);
-    if (page === 'social') return pgSocial();
-    return pgImportar();
-  });
+  session = SESSION;
+  var page = parts[0] || '';
+  if (page === 'sair') return sair();
+  if (page === 'pass') { location.hash = '#/palavra-passe'; return; }
+  if (page === 'provas') return pgProvas(parts[1]);
+  if (page === 'atletas') return pgAtletasAdm(parts[1]);
+  if (page === 'contas') return pgContas();
+  if (page === 'social') return pgSocial();
+  return pgImportar();
 };
 window.PGAdmin = A;
 })();
