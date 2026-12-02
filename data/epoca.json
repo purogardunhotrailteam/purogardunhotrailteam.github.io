@@ -1,0 +1,1168 @@
+{
+ "epoca": "2026/27",
+ "atualizado": "2026-12-02",
+ "patrocinadores": [
+  "mbUP Running Performance",
+  "Essenza by Maria Serrador"
+ ],
+ "atletas": [
+  {
+   "id": "bruno-serra",
+   "nome": "Bruno Serra",
+   "sexo": "M",
+   "escalao": "",
+   "menor": false
+  },
+  {
+   "id": "catarina-palmeiro",
+   "nome": "Catarina Palmeiro",
+   "sexo": "F",
+   "escalao": "",
+   "menor": false
+  },
+  {
+   "id": "edgar-salvado",
+   "nome": "Edgar Salvado",
+   "sexo": "M",
+   "escalao": "M40",
+   "menor": false
+  },
+  {
+   "id": "helder-correia",
+   "nome": "Helder Correia",
+   "sexo": "M",
+   "escalao": "M55",
+   "menor": false
+  },
+  {
+   "id": "helder-neves",
+   "nome": "Helder Neves",
+   "sexo": "M",
+   "escalao": "M40",
+   "menor": false
+  },
+  {
+   "id": "ilda-santos",
+   "nome": "Ilda Santos",
+   "sexo": "F",
+   "escalao": "F50",
+   "menor": false
+  },
+  {
+   "id": "joao-antunes",
+   "nome": "João Antunes",
+   "sexo": "M",
+   "escalao": "M Sénior",
+   "menor": false
+  },
+  {
+   "id": "joao-moreira",
+   "nome": "João Moreira",
+   "sexo": "M",
+   "escalao": "M45",
+   "menor": false
+  },
+  {
+   "id": "joao-roque",
+   "nome": "João Roque",
+   "sexo": "M",
+   "escalao": "",
+   "menor": false
+  },
+  {
+   "id": "luis-afonso",
+   "nome": "Luís Afonso",
+   "sexo": "M",
+   "escalao": "M45",
+   "menor": false
+  },
+  {
+   "id": "nuno-calvario",
+   "nome": "Nuno Calvário",
+   "sexo": "M",
+   "escalao": "M40",
+   "menor": false
+  },
+  {
+   "id": "ricardo-goncalves",
+   "nome": "Ricardo Gonçalves",
+   "sexo": "M",
+   "escalao": "M40",
+   "menor": false
+  },
+  {
+   "id": "ricardo-silva",
+   "nome": "Ricardo Silva",
+   "sexo": "M",
+   "escalao": "M40",
+   "menor": false
+  },
+  {
+   "id": "tiago-afonso",
+   "nome": "Tiago Afonso",
+   "sexo": "M",
+   "escalao": "M40",
+   "menor": false
+  },
+  {
+   "id": "jovem-n",
+   "nome": "N.",
+   "sexo": "F",
+   "escalao": "F Sub-12",
+   "menor": true
+  },
+  {
+   "id": "jovem-ia",
+   "nome": "I. A.",
+   "sexo": "F",
+   "escalao": "F Sub-10",
+   "menor": true
+  }
+ ],
+ "provas": [
+  {
+   "id": "estrelacor-2026",
+   "data": "2026-10-03",
+   "nome": "Estrelaçor",
+   "local": "Penhas da Saúde",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "16K Sprint",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": {
+      "lugar": 2,
+      "total": 8
+     }
+    },
+    {
+     "dist": "32K Trail",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "12h-covilha-2026",
+   "data": "2026-10-05",
+   "nome": "12H Ultra Resistência em pista",
+   "local": "Covilhã",
+   "tipo": "Pista",
+   "distancias": [
+    {
+     "dist": "400 m (12 horas)",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "adufe-2026",
+   "data": "2026-10-17",
+   "nome": "Trail por Terras do Adufe",
+   "local": "Penha Garcia",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "14K Mini",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    },
+    {
+     "dist": "21K Sprint",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": {
+      "lugar": 4,
+      "total": 6
+     }
+    },
+    {
+     "dist": "30K Trail",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "estrela-road-2026",
+   "data": "2026-10-25",
+   "nome": "Estrela Road Challenge",
+   "local": "Manteigas",
+   "tipo": "Estrada",
+   "distancias": [
+    {
+     "dist": "42 km Relay",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    },
+    {
+     "dist": "42 km",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "pero-viseu-2026",
+   "data": "2026-10-25",
+   "nome": "GP Re-Viver Pêro Viseu",
+   "local": "Pêro Viseu",
+   "tipo": "Estrada",
+   "distancias": [
+    {
+     "dist": "10 km",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "cruz-alta-2026",
+   "data": "2026-11-01",
+   "nome": "Sintra Trail Cruz Alta",
+   "local": "Sintra",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "20K",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "benquerencas-2026",
+   "data": "2026-11-14",
+   "nome": "Backyard Benquerenças",
+   "local": "Benquerenças",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "Ultra",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "trabulo-2026",
+   "data": "2026-11-22",
+   "nome": "Trail do Trabulo",
+   "local": "Sátão",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "15K Mini",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    },
+    {
+     "dist": "25K Trail",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "restauradores-2026",
+   "data": "2026-11-30",
+   "nome": "Corrida dos Restauradores",
+   "local": "Fundão",
+   "tipo": "Estrada",
+   "distancias": [
+    {
+     "dist": "10 km",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": {
+      "lugar": 5,
+      "total": 20
+     }
+    },
+    {
+     "dist": "560 m (jovens)",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "gpa-conceicao-2026",
+   "data": "2026-12-08",
+   "nome": "GPA N.S. Conceição",
+   "local": "Covilhã",
+   "tipo": "Estrada",
+   "distancias": [
+    {
+     "dist": "10 km",
+     "min": 3,
+     "inscritos": [
+      "edgar-salvado",
+      "helder-correia",
+      "helder-neves",
+      "joao-moreira",
+      "tiago-afonso"
+     ],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "picos-acor-2026",
+   "data": "2026-12-13",
+   "nome": "Desafio Picos do Açor",
+   "local": "Arganil",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "18K Sprint",
+     "min": 3,
+     "inscritos": [
+      "helder-correia"
+     ],
+     "interessados": [
+      "tiago-afonso"
+     ],
+     "coletiva": null
+    },
+    {
+     "dist": "30K Trail",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [
+      "tiago-afonso"
+     ],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "silvestre-guarda-2026",
+   "data": "2026-12-13",
+   "nome": "III São Silvestre da Guarda",
+   "local": "Guarda",
+   "tipo": "Estrada",
+   "distancias": [
+    {
+     "dist": "9 km",
+     "min": 3,
+     "inscritos": [
+      "joao-roque",
+      "ricardo-goncalves"
+     ],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "cherry-2026",
+   "data": "2026-12-19",
+   "nome": "Cherry Winter Run",
+   "local": "Paúl, Covilhã",
+   "tipo": "Estrada",
+   "distancias": [
+    {
+     "dist": "10 km",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [
+      "ricardo-goncalves"
+     ],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "vila-madeiro-2026",
+   "data": "2026-12-23",
+   "nome": "S. Silvestre Vila Madeiro",
+   "local": "Penamacor",
+   "tipo": "Estrada",
+   "distancias": [
+    {
+     "dist": "8 km",
+     "min": 3,
+     "inscritos": [
+      "helder-correia"
+     ],
+     "interessados": [
+      "tiago-afonso"
+     ],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "silvestre-covilha-2026",
+   "data": "2026-12-26",
+   "nome": "46.ª Corrida de S. Silvestre",
+   "local": "Covilhã",
+   "tipo": "Estrada",
+   "distancias": [
+    {
+     "dist": "10 km",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [
+      "ricardo-goncalves"
+     ],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "serra-aire-2027",
+   "data": "2027-01-24",
+   "nome": "Trail Serra d'Aire",
+   "local": "Bairro, Ourém",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "14K Mini",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    },
+    {
+     "dist": "22K Sprint",
+     "min": 3,
+     "inscritos": [
+      "helder-correia",
+      "nuno-calvario"
+     ],
+     "interessados": [],
+     "coletiva": null
+    },
+    {
+     "dist": "38K Trail",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "foz-coa-2027",
+   "data": "2027-02-21",
+   "nome": "Foz Côa Douro Trail Adventure",
+   "local": "Vila Nova de Foz Côa",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "17K Sprint",
+     "min": 3,
+     "inscritos": [
+      "helder-correia",
+      "nuno-calvario"
+     ],
+     "interessados": [
+      "helder-neves"
+     ],
+     "coletiva": null
+    },
+    {
+     "dist": "30K Trail",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "caramulo-2027",
+   "data": "2027-03-21",
+   "nome": "Caramulo Magic Trail",
+   "local": "Caramulo, Tondela",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "21K Sprint",
+     "min": 3,
+     "inscritos": [
+      "helder-correia"
+     ],
+     "interessados": [],
+     "coletiva": null
+    },
+    {
+     "dist": "32K Longo",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "texugo-2027",
+   "data": "2027-04-04",
+   "nome": "Trail do Texugo",
+   "local": "Redondo, Évora",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "15K Sprint",
+     "min": 3,
+     "inscritos": [
+      "helder-correia"
+     ],
+     "interessados": [],
+     "coletiva": null
+    },
+    {
+     "dist": "30K Longo",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "omd-2027",
+   "data": "2027-05-02",
+   "nome": "OMD by UTMB",
+   "local": "Seia",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "22K",
+     "min": 3,
+     "inscritos": [
+      "helder-correia"
+     ],
+     "interessados": [],
+     "coletiva": null
+    },
+    {
+     "dist": "52K",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "luso-bussaco-2027",
+   "data": "2027-05-09",
+   "nome": "Trilhos Luso-Bussaco",
+   "local": "Luso",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "12K",
+     "min": 3,
+     "inscritos": [
+      "helder-correia"
+     ],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  },
+  {
+   "id": "serra-freita-2027",
+   "data": "2027-06-23",
+   "nome": "UT Serra da Freita",
+   "local": "Arouca",
+   "tipo": "Trail",
+   "distancias": [
+    {
+     "dist": "21K Sprint",
+     "min": 3,
+     "inscritos": [],
+     "interessados": [],
+     "coletiva": null
+    },
+    {
+     "dist": "32K Longo",
+     "min": 3,
+     "inscritos": [
+      "helder-correia"
+     ],
+     "interessados": [],
+     "coletiva": null
+    }
+   ],
+   "fotos": ""
+  }
+ ],
+ "resultados": [
+  {
+   "atleta": "edgar-salvado",
+   "prova": "estrelacor-2026",
+   "dist": "16K Sprint",
+   "tempo": "1:20:06",
+   "ritmo": "5'00\"",
+   "geral": [
+    5,
+    97
+   ],
+   "genero": [
+    5,
+    62
+   ],
+   "escalao": [
+    1,
+    11,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "nuno-calvario",
+   "prova": "estrelacor-2026",
+   "dist": "16K Sprint",
+   "tempo": "1:33:40",
+   "ritmo": "5'51\"",
+   "geral": [
+    17,
+    97
+   ],
+   "genero": [
+    16,
+    62
+   ],
+   "escalao": [
+    3,
+    11,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "luis-afonso",
+   "prova": "estrelacor-2026",
+   "dist": "16K Sprint",
+   "tempo": "1:34:13",
+   "ritmo": "5'53\"",
+   "geral": [
+    22,
+    97
+   ],
+   "genero": [
+    21,
+    62
+   ],
+   "escalao": [
+    1,
+    8,
+    "M50"
+   ]
+  },
+  {
+   "atleta": "helder-correia",
+   "prova": "estrelacor-2026",
+   "dist": "16K Sprint",
+   "tempo": "1:49:33",
+   "ritmo": "6'51\"",
+   "geral": [
+    36,
+    97
+   ],
+   "genero": [
+    34,
+    62
+   ],
+   "escalao": [
+    3,
+    7,
+    "M55"
+   ]
+  },
+  {
+   "atleta": "helder-neves",
+   "prova": "estrelacor-2026",
+   "dist": "16K Sprint",
+   "tempo": "1:49:48",
+   "ritmo": "6'52\"",
+   "geral": [
+    37,
+    97
+   ],
+   "genero": [
+    35,
+    62
+   ],
+   "escalao": [
+    6,
+    11,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "ilda-santos",
+   "prova": "estrelacor-2026",
+   "dist": "16K Sprint",
+   "tempo": "2:03:01",
+   "ritmo": "7'41\"",
+   "geral": [
+    54,
+    97
+   ],
+   "genero": [
+    7,
+    35
+   ],
+   "escalao": [
+    2,
+    9,
+    "F50"
+   ]
+  },
+  {
+   "atleta": "catarina-palmeiro",
+   "prova": "12h-covilha-2026",
+   "dist": "400 m (12 horas)",
+   "tempo": "60,4 km",
+   "ritmo": "11'52\"",
+   "geral": [
+    2,
+    2
+   ],
+   "genero": [
+    2,
+    2
+   ],
+   "escalao": [
+    1,
+    1,
+    "F"
+   ]
+  },
+  {
+   "atleta": "tiago-afonso",
+   "prova": "adufe-2026",
+   "dist": "14K Mini",
+   "tempo": "1:15:39",
+   "ritmo": "5'24\"",
+   "geral": [
+    11,
+    57
+   ],
+   "genero": [
+    11,
+    37
+   ],
+   "escalao": [
+    2,
+    4,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "nuno-calvario",
+   "prova": "adufe-2026",
+   "dist": "21K Sprint",
+   "tempo": "2:08:02",
+   "ritmo": "6'06\"",
+   "geral": [
+    14,
+    48
+   ],
+   "genero": [
+    14,
+    40
+   ],
+   "escalao": [
+    4,
+    11,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "luis-afonso",
+   "prova": "adufe-2026",
+   "dist": "21K Sprint",
+   "tempo": "2:09:16",
+   "ritmo": "6'09\"",
+   "geral": [
+    15,
+    48
+   ],
+   "genero": [
+    15,
+    40
+   ],
+   "escalao": [
+    2,
+    6,
+    "M50"
+   ]
+  },
+  {
+   "atleta": "helder-correia",
+   "prova": "adufe-2026",
+   "dist": "21K Sprint",
+   "tempo": "2:26:55",
+   "ritmo": "7'00\"",
+   "geral": [
+    27,
+    48
+   ],
+   "genero": [
+    26,
+    40
+   ],
+   "escalao": [
+    2,
+    5,
+    "M55"
+   ]
+  },
+  {
+   "atleta": "ilda-santos",
+   "prova": "adufe-2026",
+   "dist": "21K Sprint",
+   "tempo": "2:34:25",
+   "ritmo": "7'21\"",
+   "geral": [
+    36,
+    48
+   ],
+   "genero": [
+    4,
+    8
+   ],
+   "escalao": [
+    2,
+    3,
+    "F50"
+   ]
+  },
+  {
+   "atleta": "tiago-afonso",
+   "prova": "estrela-road-2026",
+   "dist": "42 km Relay",
+   "tempo": "3:26:38",
+   "ritmo": "4'55\"",
+   "geral": [
+    4,
+    22
+   ],
+   "genero": [
+    4,
+    22
+   ],
+   "escalao": [
+    4,
+    22,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "ricardo-goncalves",
+   "prova": "estrela-road-2026",
+   "dist": "42 km",
+   "tempo": "3:49:39",
+   "ritmo": "5'28\"",
+   "geral": [
+    7,
+    105
+   ],
+   "genero": [
+    7,
+    91
+   ],
+   "escalao": [
+    5,
+    30,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "joao-moreira",
+   "prova": "cruz-alta-2026",
+   "dist": "20K",
+   "tempo": "2:00:31",
+   "ritmo": "6'02\"",
+   "geral": [
+    65,
+    329
+   ],
+   "genero": [
+    58,
+    299
+   ],
+   "escalao": [
+    11,
+    39,
+    "M45"
+   ]
+  },
+  {
+   "atleta": "tiago-afonso",
+   "prova": "restauradores-2026",
+   "dist": "10 km",
+   "tempo": "40:03",
+   "ritmo": "4'00\"",
+   "geral": [
+    38,
+    496
+   ],
+   "genero": [
+    38,
+    364
+   ],
+   "escalao": [
+    7,
+    62,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "edgar-salvado",
+   "prova": "restauradores-2026",
+   "dist": "10 km",
+   "tempo": "40:07",
+   "ritmo": "4'01\"",
+   "geral": [
+    39,
+    496
+   ],
+   "genero": [
+    39,
+    364
+   ],
+   "escalao": [
+    8,
+    62,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "ricardo-goncalves",
+   "prova": "restauradores-2026",
+   "dist": "10 km",
+   "tempo": "40:46",
+   "ritmo": "4'05\"",
+   "geral": [
+    47,
+    496
+   ],
+   "genero": [
+    47,
+    364
+   ],
+   "escalao": [
+    12,
+    62,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "joao-antunes",
+   "prova": "restauradores-2026",
+   "dist": "10 km",
+   "tempo": "40:57",
+   "ritmo": "4'06\"",
+   "geral": [
+    51,
+    496
+   ],
+   "genero": [
+    51,
+    364
+   ],
+   "escalao": [
+    12,
+    100,
+    "M Sénior"
+   ]
+  },
+  {
+   "atleta": "ricardo-silva",
+   "prova": "restauradores-2026",
+   "dist": "10 km",
+   "tempo": "42:54",
+   "ritmo": "4'17\"",
+   "geral": [
+    73,
+    496
+   ],
+   "genero": [
+    73,
+    364
+   ],
+   "escalao": [
+    17,
+    62,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "luis-afonso",
+   "prova": "restauradores-2026",
+   "dist": "10 km",
+   "tempo": "44:42",
+   "ritmo": "4'28\"",
+   "geral": [
+    92,
+    496
+   ],
+   "genero": [
+    90,
+    364
+   ],
+   "escalao": [
+    11,
+    51,
+    "M45"
+   ]
+  },
+  {
+   "atleta": "ilda-santos",
+   "prova": "restauradores-2026",
+   "dist": "10 km",
+   "tempo": "49:51",
+   "ritmo": "4'59\"",
+   "geral": [
+    196,
+    496
+   ],
+   "genero": [
+    11,
+    132
+   ],
+   "escalao": [
+    3,
+    9,
+    "F50"
+   ]
+  },
+  {
+   "atleta": "helder-neves",
+   "prova": "restauradores-2026",
+   "dist": "10 km",
+   "tempo": "51:32",
+   "ritmo": "5'09\"",
+   "geral": [
+    232,
+    496
+   ],
+   "genero": [
+    212,
+    364
+   ],
+   "escalao": [
+    37,
+    62,
+    "M40"
+   ]
+  },
+  {
+   "atleta": "helder-correia",
+   "prova": "restauradores-2026",
+   "dist": "10 km",
+   "tempo": "54:21",
+   "ritmo": "5'26\"",
+   "geral": [
+    289,
+    496
+   ],
+   "genero": [
+    250,
+    364
+   ],
+   "escalao": [
+    7,
+    15,
+    "M55"
+   ]
+  },
+  {
+   "atleta": "jovem-n",
+   "prova": "restauradores-2026",
+   "dist": "560 m (jovens)",
+   "tempo": "2:07",
+   "ritmo": "3'47\"",
+   "geral": [
+    14,
+    41
+   ],
+   "genero": [
+    4,
+    21
+   ],
+   "escalao": [
+    4,
+    21,
+    "F Sub-12"
+   ]
+  },
+  {
+   "atleta": "jovem-ia",
+   "prova": "restauradores-2026",
+   "dist": "560 m (jovens)",
+   "tempo": "2:37",
+   "ritmo": "4'41\"",
+   "geral": [
+    33,
+    51
+   ],
+   "genero": [
+    10,
+    25
+   ],
+   "escalao": [
+    10,
+    25,
+    "F Sub-10"
+   ]
+  }
+ ]
+}
