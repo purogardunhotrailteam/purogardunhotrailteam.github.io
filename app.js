@@ -4,7 +4,7 @@ var DB = null;
 var MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 var main = document.getElementById('main');
 var state = { calTab: 'prox', calPage: 0, alertOpen: false, menuOpen: false };
-var ME = null, SESSION = null;
+var ME = null, SESSION = null, ME_PERFIL = null;
 /* convite ou recuperação de palavra-passe vindos do email do Supabase */
 var AUTH_IN_URL = /access_token=|type=(invite|recovery)/.test(location.hash);
 
@@ -86,13 +86,38 @@ function pgEntrar(modo){
   });
 }
 function pgEspera(estado){
-  var rec = estado === 'recusado';
-  authShell('<div class="authbox"><h1 style="font-size:26px">' + (rec ? 'Acesso não aprovado' : 'À espera de aprovação') + '</h1>' +
-    '<p>' + (rec ? 'Esta conta não foi aprovada. Fala com a direção da equipa.' : 'A tua conta está criada. Assim que um administrador a aprovar e a ligar ao teu nome no plantel, tens acesso aos resultados e ao calendário.') + '</p>' +
-    '<p class="mute" style="font-size:13px;margin:0">' + esc(SESSION.user.email) + '</p>' +
-    '<div class="btns"><button class="btn" id="aver" type="button">Verificar outra vez</button><button class="btn ghost" id="asair" type="button">Terminar sessão</button></div></div>');
-  document.getElementById('aver').addEventListener('click', boot);
-  document.getElementById('asair').addEventListener('click', sair);
+  var rec = estado === 'recusado', sb = sbClient();
+  if (rec) {
+    authShell('<div class="authbox"><h1 style="font-size:26px">Acesso não aprovado</h1><p>Esta conta não foi aprovada. Fala com a direção da equipa.</p><div class="btns"><button class="btn ghost" id="asair" type="button">Terminar sessão</button></div></div>');
+    return document.getElementById('asair').addEventListener('click', sair);
+  }
+  var ped = ME_PERFIL && ME_PERFIL.atleta_pedido;
+  function espera(nome){
+    authShell('<div class="authbox"><h1 style="font-size:26px">À espera de aprovação</h1>' +
+      '<p>' + (nome ? 'Pediste para ser <b>' + esc(nome) + '</b>. ' : '') + 'Assim que um administrador aprovar, tens acesso aos resultados e ao calendário.</p>' +
+      '<p class="mute" style="font-size:13px;margin:0">' + esc(SESSION.user.email) + '</p>' +
+      '<div class="btns"><button class="btn" id="aver" type="button">Verificar outra vez</button><button class="btn ghost" id="asair" type="button">Terminar sessão</button></div>' +
+      (nome ? '<button class="btn ghost small" id="atroca" type="button">Escolhi o nome errado</button>' : '') + '</div>');
+    document.getElementById('aver').addEventListener('click', boot);
+    document.getElementById('asair').addEventListener('click', sair);
+    var t = document.getElementById('atroca'); if (t) t.addEventListener('click', function(){ escolher(); });
+  }
+  function escolher(){
+    sb.rpc('pg_atletas_livres').then(function(r){
+      var lista = (r.data || []);
+      authShell('<div class="authbox"><h1 style="font-size:26px">Quem és tu na equipa?</h1><p>Escolhe o teu nome no plantel. Um administrador confirma e abre-te o acesso.</p>' +
+        '<form class="form" id="ef"><label for="es">O meu nome</label><select id="es" required><option value="">Escolher…</option>' + lista.map(function(x){ return '<option value="'+esc(x.id)+'">'+esc(x.nome)+'</option>'; }).join('') + '</select>' +
+        '<button class="btn" type="submit">Pedir acesso</button><div id="em"></div></form>' +
+        '<button class="btn ghost small" id="aouro" type="button">Não estou na lista</button></div>');
+      document.getElementById('ef').addEventListener('submit', function(e){
+        e.preventDefault(); var v = document.getElementById('es').value; if (!v) return;
+        sb.rpc('pg_escolher_atleta', { a: v }).then(function(r2){ if (r2.error) return amsg(document.getElementById('em'), 'Não foi possível: ' + r2.error.message); if (ME_PERFIL) ME_PERFIL.atleta_pedido = v; espera((lista.find(function(x){ return x.id === v; }) || {}).nome); });
+      });
+      document.getElementById('aouro').addEventListener('click', function(){ espera(''); });
+    });
+  }
+  if (ped) sb.rpc('pg_atletas_livres').then(function(r){ var x = (r.data || []).find(function(y){ return y.id === ped; }); espera(x ? x.nome : ''); });
+  else escolher();
 }
 function sair(){ sbClient().auth.signOut().then(function(){ ME = null; SESSION = null; DB = null; location.hash = ''; boot(); }); }
 
@@ -133,7 +158,7 @@ function pgPessoal(){
   var ola = '<div class="ola"><span class="mute">Olá,</span><h1>'+esc(primeiro(me ? me.nome : (ME.perfil.nome_pedido || ME.perfil.email)))+'</h1></div>';
   var season = '<div class="season"><img src="assets/serra.png" alt="" aria-hidden="true"><span class="sl">Época</span><span class="sv">'+esc(DB.epoca)+'</span></div>';
   var out = ola + season + cardAlertas();
-  if (!me) return out + '<div class="panel empty"><b>A tua conta ainda não está ligada a um atleta</b><span class="mute">Um administrador faz essa ligação em Administração, Contas.</span></div>';
+  if (!me) return out + '<div class="panel"><h2>Quem és tu na equipa?</h2><p class="mute" style="margin:6px 0 12px">Liga a tua conta ao teu nome para veres os teus resultados.</p><form class="form" id="lf2"><label for="ls">O meu nome</label><select id="ls" required><option value="">A carregar…</option></select><button class="btn" type="submit">Ligar</button><div id="lm2"></div></form></div>';
   var rs = DB.resultados.filter(function(r){ return r.atleta === me.id; }).sort(function(x,y){ return prova(x.prova).data < prova(y.prova).data ? -1 : 1; });
   if (!rs.length) return out + '<div class="panel empty"><b>Ainda sem resultados nesta época</b><span class="mute">Quando as provas forem importadas, aparecem aqui.</span></div>';
   var best = rs.slice().sort(function(a,b){ return pct(b.geral) - pct(a.geral) || a.geral[0] - b.geral[0]; })[0], bp = prova(best.prova);
@@ -147,6 +172,20 @@ function pgPessoal(){
   }).join('');
   out += '<section aria-label="Últimas classificações"><div class="row"><h2 class="sec">Últimas classificações</h2><a class="mute" href="#/atleta/'+me.id+'" style="font-size:13px">Ver todas</a></div><div class="rcs">'+last+'</div></section>';
   return out + '<p class="note">P98 = melhor que 98% dos participantes. Calculado à geral, por género e por escalão.</p>';
+}
+
+function wireLigar(){
+  var sb = sbClient(), sel = document.getElementById('ls'); if (!sel) return;
+  sb.rpc('pg_atletas_livres').then(function(r){
+    sel.innerHTML = '<option value="">Escolher…</option>' + (r.data || []).map(function(x){ return '<option value="'+esc(x.id)+'">'+esc(x.nome)+'</option>'; }).join('');
+  });
+  document.getElementById('lf2').addEventListener('submit', function(e){
+    e.preventDefault(); if (!sel.value) return;
+    sb.rpc('pg_escolher_atleta', { a: sel.value }).then(function(r){
+      if (r.error) return amsg(document.getElementById('lm2'), 'Não foi possível: ' + r.error.message);
+      boot();
+    });
+  });
 }
 
 /* ---------- equipa ---------- */
@@ -292,6 +331,7 @@ function route(){
   renderHeader();
   main.innerHTML = html;
   if (page === 'palavra-passe') wirePalavraPasse();
+  if (page === 'pessoal' && !ME.atleta) wireLigar();
   document.querySelectorAll('#dock a').forEach(function(a){ if (a.dataset.nav === nav) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   var t = { pessoal:'Pessoal', equipa:'Equipa', atletas:'Atletas', atleta:'Atleta', calendario:'Calendário', prova:'Prova', 'palavra-passe':'Palavra-passe' }[page];
   document.title = (t ? t + ' · ' : '') + 'Puro Gardunho Trail Team';
@@ -359,6 +399,7 @@ function boot(){
     if (AUTH_IN_URL) { AUTH_IN_URL = false; ME = { perfil: { estado: 'ativo', papel: 'atleta', email: SESSION.user.email }, atleta: null }; DB = { epoca: '', atletas: [], provas: [], resultados: [] }; authShell(''); document.getElementById('top').hidden = false; main.innerHTML = pgPalavraPasse(); wirePalavraPasse(); return; }
     return sb.from('perfis').select('*').eq('user_id', SESSION.user.id).maybeSingle().then(function(pr){
       var perfil = pr.data || { estado: 'pendente', papel: 'atleta', email: SESSION.user.email };
+      ME_PERFIL = perfil;
       if (perfil.estado !== 'ativo') return pgEspera(perfil.estado);
       return loadData().then(function(d){
         DB = d;

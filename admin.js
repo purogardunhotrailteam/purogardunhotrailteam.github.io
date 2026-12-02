@@ -57,10 +57,10 @@ function pgContas(){
     var ps = r.data, ligados = ps.filter(function(p){ return p.atleta_id; }).map(function(p){ return p.atleta_id; });
     var pend = ps.filter(function(p){ return p.estado === 'pendente'; }), resto = ps.filter(function(p){ return p.estado !== 'pendente'; });
     function linha(p){
-      var livres = DB.atletas.filter(function(a){ return ligados.indexOf(a.id) < 0 || a.id === p.atleta_id; });
-      var optsA = '<option value="">(sem atleta)</option>' + livres.map(function(a){ return '<option value="'+esc(a.id)+'"'+(a.id===p.atleta_id?' selected':'')+'>'+esc(a.nome)+'</option>'; }).join('');
+      var alvo = p.atleta_id || p.atleta_pedido; var livres = DB.atletas.filter(function(a){ return ligados.indexOf(a.id) < 0 || a.id === alvo; });
+      var optsA = '<option value="">(sem atleta)</option>' + livres.map(function(a){ return '<option value="'+esc(a.id)+'"'+(a.id===alvo?' selected':'')+'>'+esc(a.nome)+'</option>'; }).join('');
       var eu = session && p.user_id === session.user.id;
-      return '<div class="conta" data-uid="'+esc(p.user_id)+'"><div class="cinfo"><b>'+esc(p.nome_pedido || p.email)+'</b><span class="mute">'+esc(p.email)+'</span></div>' +
+      return '<div class="conta" data-uid="'+esc(p.user_id)+'"><div class="cinfo"><b>'+esc(p.nome_pedido || p.email)+'</b><span class="mute">'+esc(p.email)+'</span>' + (p.atleta_pedido && !p.atleta_id ? '<span class="warn" style="font-size:12px">pediu ser: ' + esc((DB.atletas.find(function(a){ return a.id === p.atleta_pedido; }) || {}).nome || p.atleta_pedido) + '</span>' : '') + '</div>' +
         '<select class="inp c-at" aria-label="Atleta">'+optsA+'</select>' +
         '<select class="inp c-pa" aria-label="Papel"'+(eu?' disabled':'')+'><option value="atleta"'+(p.papel==='atleta'?' selected':'')+'>Atleta</option><option value="admin"'+(p.papel==='admin'?' selected':'')+'>Administrador</option></select>' +
         '<select class="inp c-es" aria-label="Estado"'+(eu?' disabled':'')+'>' + [['pendente','Pendente'],['ativo','Ativo'],['recusado','Recusado']].map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===p.estado?' selected':'')+'>'+o[1]+'</option>'; }).join('') + '</select>' +
@@ -68,7 +68,7 @@ function pgContas(){
     }
     shell('contas', '<div class="row"><h1>Contas</h1><span class="mute">' + pend.length + ' à espera de aprovação</span></div>' +
       '<div class="panel"><h2>À espera de aprovação</h2><div class="contas">' + (pend.length ? pend.map(linha).join('') : '<span class="mute">Nenhuma conta pendente.</span>') + '</div>' +
-      '<p class="note">Escolhe o atleta do plantel que corresponde a esta pessoa, passa o estado a Ativo e guarda. Só então a pessoa vê a app.</p></div>' +
+      '<p class="note">Cada pessoa escolhe o seu nome ao criar a conta. Confirma que é mesmo ela, passa o estado a Ativo e guarda. Só então vê a app.</p></div>' +
       '<div class="panel"><h2>Contas existentes</h2><div class="contas">' + (resto.length ? resto.map(linha).join('') : '<span class="mute">Ainda sem contas aprovadas.</span>') + '</div><div id="cm"></div></div>');
     document.querySelectorAll('.contas').forEach(function(box){ box.addEventListener('click', function(e){
       var b = e.target.closest('.c-ok'); if (!b) return;

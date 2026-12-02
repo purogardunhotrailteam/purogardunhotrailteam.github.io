@@ -15,6 +15,27 @@ create table if not exists perfis (
 create unique index if not exists perfis_atleta_unico on perfis (atleta_id) where atleta_id is not null;
 alter table perfis enable row level security;
 
+alter table perfis add column if not exists atleta_pedido text references atletas(id) on delete set null;
+
+-- Atletas ainda sem conta ligada (só nomes, só para quem tem sessão): serve para cada pessoa escolher quem é
+create or replace function pg_atletas_livres() returns table (id text, nome text) language sql stable security definer set search_path = public as $$
+  select a.id, a.nome from atletas a
+  where a.ativo and not coalesce(a.menor, false)
+    and not exists (select 1 from perfis p where p.atleta_id = a.id)
+  order by a.nome;
+$$;
+-- A própria pessoa liga a sua conta ao atleta: se já está aprovada, liga logo; se está pendente, fica como pedido para o admin confirmar
+create or replace function pg_escolher_atleta(a text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if a is not null and not exists (select 1 from atletas x where x.id = a and x.ativo and not coalesce(x.menor, false)) then raise exception 'Atleta inválido'; end if;
+  if a is not null and exists (select 1 from perfis p where p.atleta_id = a and p.user_id <> auth.uid()) then raise exception 'Esse atleta já tem conta ligada'; end if;
+  update perfis set atleta_pedido = a, atleta_id = case when estado = 'ativo' and atleta_id is null then a else atleta_id end where user_id = auth.uid();
+end $$;
+revoke all on function pg_atletas_livres() from public, anon;
+revoke all on function pg_escolher_atleta(text) from public, anon;
+grant execute on function pg_atletas_livres() to authenticated;
+grant execute on function pg_escolher_atleta(text) to authenticated;
+
 -- 2) Quem é quem (funções usadas pelas regras)
 create or replace function pg_membro() returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from perfis where user_id = auth.uid() and estado = 'ativo');
