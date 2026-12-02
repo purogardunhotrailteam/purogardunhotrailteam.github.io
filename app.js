@@ -464,7 +464,7 @@ function boot(){
     });
   }).catch(function(err){
     console.warn(err);
-    authShell('<div class="authbox"><h1 style="font-size:24px">Não foi possível carregar</h1><p class="mute">Tenta recarregar a página.</p><button class="btn" onclick="location.reload()">Recarregar</button></div>');
+    authShell('<div class="authbox"><h1 style="font-size:24px">Não foi possível carregar</h1><p class="mute">Tenta recarregar a página.</p><p class="mute" style="font-size:12px;word-break:break-word">'+esc((err && (err.message || err.details)) || err)+'</p><button class="btn" onclick="location.reload()">Recarregar</button></div>');
   });
 }
 document.addEventListener("DOMContentLoaded", boot);

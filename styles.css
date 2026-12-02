@@ -327,3 +327,5 @@ details.alertas .dot{width:10px;height:10px;border-radius:50%;background:var(--o
 .lic-btn[aria-expanded="true"]{background:var(--ink);color:#fff}
 .licpanel{background:var(--paper);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .licchips{display:flex;gap:8px;flex-wrap:wrap}.licchips:empty{display:none}
+
+.versao{text-align:center;font-size:10px;color:var(--grey);margin:6px 0 0}
