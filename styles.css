@@ -191,3 +191,13 @@ main{max-width:1360px;margin:0 auto;padding:20px clamp(16px,4vw,48px) 16px;displ
 .valores li{font-weight:500;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--mute);line-height:1.6}
 .valores li+li::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:var(--orange);margin:0 14px;vertical-align:middle}
 @media(max-width:720px){.valores li{font-size:10px;letter-spacing:.18em}.valores li+li::before{margin:0 8px}}
+
+/* back office: distâncias e ficha */
+.dbuild{display:grid;gap:8px}.dbuild .lbl{font-size:14px;font-weight:600}
+.drows{display:grid;gap:8px}
+.drow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 44px;gap:8px;align-items:center}
+.drow .drm{padding:0;width:44px;min-width:44px;justify-content:center;min-height:44px;font-size:20px}
+.dbuild .dadd{justify-self:start}
+.ficha{border-collapse:collapse;width:100%;font-size:14px}
+.ficha th{text-align:left;font-weight:600;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ficha td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}

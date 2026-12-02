@@ -23,6 +23,30 @@ function slug(s){ return norm(s).replace(/ /g,'-'); }
 function msg(el, text, ok){ el.innerHTML = '<div class="msg' + (ok ? ' ok' : '') + '" role="status">' + esc(text) + '</div>'; }
 function opts(list, sel){ return list.map(function(o){ return '<option value="'+esc(o[0])+'"'+(o[0]===sel?' selected':'')+'>'+esc(o[1])+'</option>'; }).join(''); }
 function after(p){ return p.then(function(r){ if (r && r.error) throw r.error; return r; }); }
+var VERT = ['Mini','Sprint','Trail','Ultra','Endurance','Endurance XL','Backyard','Outra'];
+function distRow(){
+  return '<div class="drow"><input class="inp dkm" placeholder="ex.: 21 km" aria-label="Distância">' +
+    '<select class="inp dvt" aria-label="Vertente">' + opts(VERT.map(function(v){ return [v, v]; }), 'Trail') + '</select>' +
+    '<button type="button" class="btn ghost small drm" aria-label="Remover esta distância">&times;</button></div>';
+}
+function distBuilder(id, label){
+  return '<div class="dbuild" id="' + id + '"><span class="lbl">' + label + '</span><div class="drows">' + distRow() + '</div>' +
+    '<button type="button" class="btn ghost small dadd">+ Mais uma distância</button></div>';
+}
+function wireBuilder(id){
+  var b = document.getElementById(id), rows = b.querySelector('.drows');
+  b.querySelector('.dadd').addEventListener('click', function(){ rows.insertAdjacentHTML('beforeend', distRow()); rows.lastElementChild.querySelector('.dkm').focus(); });
+  b.addEventListener('click', function(e){ if (e.target.classList.contains('drm')) { var r = e.target.closest('.drow'); if (rows.children.length > 1) r.remove(); else { r.querySelector('.dkm').value = ''; } } });
+}
+function readBuilder(id){
+  return Array.prototype.map.call(document.querySelectorAll('#' + id + ' .drow'), function(r){
+    var km = r.querySelector('.dkm').value.trim(), vt = r.querySelector('.dvt').value;
+    if (!km) return null;
+    if (/^\d+([.,]\d+)?$/.test(km)) km += ' km';
+    return vt === 'Outra' ? km : km + ' ' + vt;
+  }).filter(Boolean);
+}
+var TIPOS = [['Trail','Trail'],['Atletismo','Atletismo']];
 function distsOf(pid){ var p = prova(pid); return p ? p.distancias : []; }
 
 /* ---------- login ---------- */
@@ -110,14 +134,15 @@ function pgProvas(sub){
   }).join('');
   shell('provas', '<div class="row"><h1>Provas</h1><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></div><div class="grid2">' +
     '<div class="panel form"><h2>Nova prova</h2><label for="nd">Data</label><input id="nd" type="date"><label for="nn">Nome</label><input id="nn"><label for="nl">Localidade</label><input id="nl">' +
-    '<label for="nt">Tipo</label><select id="nt">' + opts([['Trail','Trail'],['Estrada','Estrada'],['Pista','Pista']]) + '</select>' +
-    '<label for="nds">Distâncias (separadas por vírgula)</label><input id="nds" placeholder="18K Sprint, 30K Trail"><button class="btn" id="nb">Criar prova</button><div id="nm"></div></div>' +
+    '<label for="nt">Tipo</label><select id="nt">' + opts(TIPOS) + '</select>' +
+    distBuilder('nds', 'Distâncias') + '<button class="btn" id="nb">Criar prova</button><div id="nm"></div></div>' +
     '<div class="panel"><h2>Todas as provas</h2><div class="list" style="max-height:560px;overflow:auto">' + list + '</div></div></div>');
+  wireBuilder('nds');
   document.getElementById('nb').addEventListener('click', function(){
     var sb = sbClient(), nm = document.getElementById('nm'), d = document.getElementById('nd').value, n = document.getElementById('nn').value.trim();
     if (!d || !n) return msg(nm, 'Preenche a data e o nome.');
     var id = slug(n) + '-' + d.slice(0,4);
-    var dists = document.getElementById('nds').value.split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+    var dists = readBuilder('nds');
     after(sb.from('provas').insert({ id: id, data: d, nome: n, local: document.getElementById('nl').value.trim(), tipo: document.getElementById('nt').value }))
       .then(function(){ return dists.length ? after(sb.from('distancias').insert(dists.map(function(x, i){ return { prova_id: id, dist: x, ordem: i }; }))) : null; })
       .then(function(){ return loadData(); }).then(function(dd){ DB = dd; location.hash = '#/admin/provas/' + id; })
@@ -140,13 +165,15 @@ function pgProvaEdit(id){
   }).join('');
   shell('provas', '<div class="row"><div><span class="mute">' + dmy(p.data).d + ' ' + dmy(p.data).m + ' · ' + esc(p.local) + '</span><h1>' + esc(p.nome) + '</h1></div><a class="btn ghost small" href="#/admin/provas">Voltar</a></div>' +
     '<div class="panel form"><label for="pf">Pasta de fotos (Google Drive)</label><input id="pf" value="' + esc(p.fotos || '') + '" placeholder="https://drive.google.com/drive/folders/...">' +
-    '<label for="pd">Acrescentar distância</label><input id="pd" placeholder="ex.: 30K Trail"></div>' +
+    '<label for="pt">Tipo</label><select id="pt">' + opts(TIPOS, p.tipo === 'Trail' ? 'Trail' : 'Atletismo') + '</select>' +
+    distBuilder('pd', 'Acrescentar distâncias') + '</div>' +
     '<div class="dists">' + blocks + '</div><div id="pm"></div><button class="btn" id="ps">Gravar alterações</button>');
+  wireBuilder('pd');
   document.getElementById('ps').addEventListener('click', function(){
     var sb = sbClient(), pm = document.getElementById('pm'), jobs = [];
-    jobs.push(after(sb.from('provas').update({ fotos: document.getElementById('pf').value.trim() || null }).eq('id', id)));
-    var nd = document.getElementById('pd').value.trim();
-    if (nd) jobs.push(after(sb.from('distancias').insert({ prova_id: id, dist: nd, ordem: p.distancias.length })));
+    jobs.push(after(sb.from('provas').update({ fotos: document.getElementById('pf').value.trim() || null, tipo: document.getElementById('pt').value }).eq('id', id)));
+    var nd = readBuilder('pd');
+    if (nd.length) jobs.push(after(sb.from('distancias').insert(nd.map(function(x, i){ return { prova_id: id, dist: x, ordem: p.distancias.length + i }; }))));
     p.distancias.forEach(function(d){
       var g = function(attr){ var v = main.querySelector('[' + attr + '="' + d._id + '"]').value; return v ? +v : null; };
       jobs.push(after(sb.from('distancias').update({ min: g('data-min') || 3, col_lugar: g('data-cl'), col_total: g('data-ct') }).eq('id', d._id)));
@@ -167,15 +194,20 @@ function pgProvaEdit(id){
 
 /* ---------- atletas e dados privados ---------- */
 function pgAtletasAdm(sub){
+  if (sub === 'ficha') return pgFicha();
   if (sub) return pgAtletaEdit(sub);
   var list = DB.atletas.map(function(a){ return '<a href="#/admin/atletas/' + a.id + '"><span><b>' + esc(a.nome) + '</b> <span class="mute">' + esc(a.escalao || '') + (a.menor ? ' · menor (iniciais)' : '') + '</span></span><span class="mute">Editar</span></a>'; }).join('');
-  shell('atletas', '<div class="row"><h1>Atletas</h1><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></div><div class="grid2">' +
+  shell('atletas', '<div class="row"><h1>Atletas</h1><span style="display:flex;gap:8px"><a class="btn small" href="#/admin/atletas/ficha">Ficha da equipa (DN, CC, NIF)</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div><div class="grid2">' +
     '<div class="panel form"><h2>Novo atleta</h2><label for="an">Nome (menores: só iniciais)</label><input id="an"><label for="as">Sexo</label><select id="as">' + opts([['M','Masculino'],['F','Feminino']]) + '</select>' +
-    '<label for="ae">Escalão</label><input id="ae" placeholder="M40"><label><input type="checkbox" id="am" style="min-height:0;width:auto"> Menor de idade</label><button class="btn" id="ab">Acrescentar</button><div id="amsg"></div></div>' +
+    '<label for="ae">Escalão</label><input id="ae" placeholder="M40"><label><input type="checkbox" id="am" style="min-height:0;width:auto"> Menor de idade</label>' +
+    '<p class="note">Dados privados (só administradores, não aparecem no site)</p><label for="adn">Data de nascimento</label><input id="adn" type="date"><label for="acc">Cartão de Cidadão</label><input id="acc"><label for="anf">NIF</label><input id="anf" inputmode="numeric">' +
+    '<button class="btn" id="ab">Acrescentar</button><div id="amsg"></div></div>' +
     '<div class="panel"><h2>Plantel</h2><div class="list" style="max-height:560px;overflow:auto">' + list + '</div></div></div>');
   document.getElementById('ab').addEventListener('click', function(){
     var n = document.getElementById('an').value.trim(), am = document.getElementById('amsg'); if (!n) return msg(am, 'Escreve o nome.');
+    var pv = function(x){ return document.getElementById(x).value.trim() || null; };
     after(sbClient().from('atletas').insert({ id: slug(n), nome: n, sexo: document.getElementById('as').value, escalao: document.getElementById('ae').value.trim(), menor: document.getElementById('am').checked }))
+      .then(function(){ return (pv('adn') || pv('acc') || pv('anf')) ? after(sbClient().from('dados_privados').upsert({ atleta_id: slug(n), data_nasc: pv('adn'), cc: pv('acc'), nif: pv('anf'), atualizado: new Date().toISOString() })) : null; })
       .then(function(){ return loadData(); }).then(function(d){ DB = d; location.hash = '#/admin/atletas/' + slug(n); })
       .catch(function(err){ msg(am, 'Não foi possível acrescentar: ' + (err.message || err)); });
   });
@@ -203,6 +235,25 @@ function pgAtletaEdit(id){
       .then(function(){ return after(sb.from('dados_privados').upsert({ atleta_id: id, data_nasc: v('dn'), cc: v('cc'), nif: v('nf'), licenca: v('lc'), contacto: v('ct2'), atualizado: new Date().toISOString() })); })
       .then(function(){ return loadData(); }).then(function(d){ DB = d; msg(em, 'Gravado.', true); })
       .catch(function(err){ msg(em, 'Não foi possível gravar: ' + (err.message || err)); });
+  });
+}
+
+function pgFicha(){
+  shell('atletas', '<div class="row"><h1>Ficha da equipa</h1><span style="display:flex;gap:8px"><button class="btn small" id="fx" type="button">Exportar (CSV)</button><a class="btn ghost small" href="#/admin/atletas">Voltar</a></span></div>' +
+    '<p class="note">Só administradores com sessão iniciada veem esta página. Para corrigir, carrega no nome do atleta.</p><div class="panel" style="overflow:auto"><div id="ft">A carregar…</div></div>');
+  sbClient().from('dados_privados').select('*').then(function(r){
+    if (r.error) { document.getElementById('ft').textContent = 'Não foi possível ler: ' + r.error.message; return; }
+    var by = {}; (r.data || []).forEach(function(d){ by[d.atleta_id] = d; });
+    var rows = DB.atletas.map(function(a){ var d = by[a.id] || {}; return [a.nome, a.escalao || '', d.data_nasc || '', d.cc || '', d.nif || '', d.licenca || '', d.contacto || '', a.id]; });
+    var H = ['Atleta','Escalão','Data de nascimento','Cartão de Cidadão','NIF','Licença FPA','Contacto'];
+    document.getElementById('ft').innerHTML = '<table class="ficha"><thead><tr>' + H.map(function(h){ return '<th scope="col">' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function(x){ return '<tr><td><a href="#/admin/atletas/' + esc(x[7]) + '">' + esc(x[0]) + '</a></td>' + x.slice(1,7).map(function(v){ return '<td>' + (v ? esc(v) : '<span class="warn">falta</span>') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    document.getElementById('fx').onclick = function(){
+      var q = function(v){ return '"' + String(v).replace(/"/g,'""') + '"'; };
+      var csv = '﻿' + [H].concat(rows.map(function(x){ return x.slice(0,7); })).map(function(l){ return l.map(q).join(';'); }).join('\r\n');
+      var u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      var l = document.createElement('a'); l.href = u; l.download = 'ficha-puro-gardunho.csv'; l.click(); URL.revokeObjectURL(u);
+    };
   });
 }
 

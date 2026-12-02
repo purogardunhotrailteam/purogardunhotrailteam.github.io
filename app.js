@@ -218,7 +218,7 @@ function loadData(){
     var byDist = {};
     ds.forEach(function(d){ byDist[d.id] = d; });
     var provas = pv.map(function(p){
-      return { id: p.id, data: p.data, nome: p.nome, local: p.local || '', tipo: p.tipo || '', fotos: p.fotos || '',
+      return { id: p.id, data: p.data, nome: p.nome, local: p.local || '', tipo: p.tipo ? (p.tipo === 'Trail' ? 'Trail' : 'Atletismo') : '', fotos: p.fotos || '',
         distancias: ds.filter(function(d){ return d.prova_id === p.id; }).map(function(d){
           return { _id: d.id, dist: d.dist, min: d.min,
             coletiva: d.col_lugar ? { lugar: d.col_lugar, total: d.col_total } : null,
