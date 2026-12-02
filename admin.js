@@ -77,6 +77,10 @@ function pgImportar(){
     '<div class="grid2"><div class="panel form">' +
     '<label for="ip">Prova</label><select id="ip">' + opts(provasOpts, (DB.provas.filter(isPast).slice(-1)[0] || {}).id) + '</select>' +
     '<label for="id">Distância</label><select id="id"></select>' +
+    '<div class="ocr"><label for="iimg">Ler de screenshots (um ou mais)</label><input id="iimg" type="file" accept="image/*" multiple class="inp">' +
+    '<label for="itot">Total de participantes (para o lugar geral)</label><input id="itot" type="number" min="1" class="inp" placeholder="ex.: 496">' +
+    '<button class="btn ghost small" id="iocr" type="button">Ler screenshots</button><div id="iom"></div>' +
+    '<p class="note">Também podes colar um screenshot com Ctrl+V. A leitura é feita neste computador, sem contas nem custos, e pode errar: confirma sempre os números no texto abaixo antes de gravar.</p></div>' +
     '<label for="it">Resultados (uma linha por atleta)</label>' +
     '<textarea id="it" placeholder="Atleta; Tempo; Ritmo; Geral; Género; Escalão; Nome do escalão&#10;Tiago Afonso; 40:03; 4\'00&quot;; 38/496; 38/364; 7/62; M40"></textarea>' +
     '<p class="note">Cola da folha de cálculo (separado por tabulação ou ponto e vírgula). Os lugares escrevem-se como 38/496.</p>' +
@@ -90,6 +94,41 @@ function pgImportar(){
   function showCol(){ var d = distsOf(ip.value).find(function(x){ return String(x._id) === idd.value; }) || {}; var c = d.coletiva || {};
     document.getElementById('cl').value = c.lugar || ''; document.getElementById('ct').value = c.total || ''; }
   ip.addEventListener('change', fillD); idd.addEventListener('change', showCol); fillD();
+  /* leitura de screenshots (OCR no browser, Tesseract.js) */
+  var imgs = [];
+  document.getElementById('iimg').addEventListener('change', function(e){ imgs = imgs.concat(Array.prototype.slice.call(e.target.files)); msg(document.getElementById('iom'), imgs.length + ' imagem(ns) pronta(s).', true); });
+  document.addEventListener('paste', function pst(e){
+    if (!document.getElementById('iocr')) return document.removeEventListener('paste', pst);
+    Array.prototype.forEach.call((e.clipboardData || {}).items || [], function(i){ if (i.type.indexOf('image') === 0) imgs.push(i.getAsFile()); });
+    msg(document.getElementById('iom'), imgs.length + ' imagem(ns) pronta(s).', true);
+  });
+  function ocrLines(text){
+    var tot = document.getElementById('itot').value, out = [];
+    text.split(/\r?\n/).forEach(function(l){
+      var n = norm(l);
+      var at = DB.atletas.find(function(a){ var w = norm(a.nome).split(' '); return w.length > 1 && n.indexOf(w[0]) >= 0 && n.indexOf(w[w.length-1]) >= 0; });
+      if (!at) return;
+      var t = /\b(\d{1,2}:\d{2}(?::\d{2})?)\b/.exec(l.replace(/[.,]\d+(?=\s|$)/g, ''));
+      var r = /\b(\d{1,2})\s*['’′:]\s*(\d{2})\s*["”″]?(?:\/km)?/.exec(l.replace(t ? t[1] : '', ''));
+      var lug = /^\W*(\d{1,4})\b/.exec(l);
+      out.push([at.nome, t ? t[1] : '', r ? r[1] + "'" + r[2] + '"' : '', lug ? lug[1] + (tot ? '/' + tot : '') : '', '', '', ''].join('; '));
+    });
+    return out;
+  }
+  function loadOcr(){ return window.Tesseract ? Promise.resolve() : new Promise(function(ok, ko){ var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; sc.onload = ok; sc.onerror = function(){ ko(new Error('Não foi possível carregar o leitor de imagens. Verifica a ligação à internet.')); }; document.head.appendChild(sc); }); }
+  document.getElementById('iocr').addEventListener('click', function(){
+    var om = document.getElementById('iom'), btn = this;
+    if (!imgs.length) return msg(om, 'Escolhe ou cola primeiro um screenshot.');
+    btn.disabled = true; msg(om, 'A ler… na primeira vez demora um pouco mais.', true);
+    var all = [];
+    loadOcr().then(function(){
+      return imgs.reduce(function(p, f, i){ return p.then(function(){ msg(om, 'A ler imagem ' + (i + 1) + ' de ' + imgs.length + '…', true); return Tesseract.recognize(f, 'por').then(function(r){ all = all.concat(ocrLines(r.data.text)); }); }); }, Promise.resolve());
+    }).then(function(){
+      var ta = document.getElementById('it'); ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + all.join('\n');
+      imgs = []; document.getElementById('iimg').value = '';
+      msg(om, all.length ? 'Encontrei ' + all.length + ' atleta(s) da equipa. Confirma os números no texto e completa género e escalão.' : 'Não encontrei nomes de atletas da equipa. Tenta uma imagem mais nítida ou escreve os resultados.', !!all.length);
+    }).catch(function(err){ msg(om, err.message || String(err)); }).then(function(){ btn.disabled = false; });
+  });
   var parsed = [];
   document.getElementById('ib').addEventListener('click', function(){
     var lines = document.getElementById('it').value.split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
