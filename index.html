@@ -50,7 +50,8 @@
 (function(){
   if ('serviceWorker' in navigator) window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
   var btn = document.getElementById('instalar'), aj = document.getElementById('instalar-ajuda'), ev = null;
-  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+  var movel = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /macintosh/i.test(navigator.userAgent));
+  if (!movel || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
   window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); ev = e; btn.hidden = false; });
   window.addEventListener('appinstalled', function(){ btn.hidden = true; aj.hidden = true; });
   if (/iphone|ipad|ipod/i.test(navigator.userAgent)) btn.hidden = false;
