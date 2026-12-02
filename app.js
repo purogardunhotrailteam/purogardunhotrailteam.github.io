@@ -231,7 +231,11 @@ function loadData(){
       return { atleta: r.atleta_id, prova: d.prova_id, dist: d.dist, tempo: r.tempo, ritmo: r.ritmo,
         geral: [r.geral_l, r.geral_t], genero: [r.gen_l, r.gen_t], escalao: [r.esc_l, r.esc_t, r.esc_nome || ''] };
     }).filter(function(r){ return r.geral[0] && r.geral[1]; });
+    if (!pv.length) throw new Error('base de dados vazia');
     return { epoca: '2026/27', atletas: at, provas: provas, resultados: resultados };
+  }).catch(function(err){
+    console.warn('Supabase indisponível, a usar data/epoca.json:', err && err.message);
+    return fetch('data/epoca.json', { cache: 'no-cache' }).then(function(r){ return r.json(); });
   });
 }
 function reload(){ return loadData().then(function(d){ DB = d; route(); }); }
