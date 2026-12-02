@@ -178,7 +178,7 @@ function cardAlertas(){
 function pgPessoal(){
   var me = ME.atleta, fut = DB.provas.filter(function(p){ return !isPast(p); });
   var ola = '<div class="ola"><span class="mute">Olá,</span><h1>'+esc(primeiro(me ? me.nome : (ME.perfil.nome_pedido || ME.perfil.email)))+'</h1></div>';
-  var season = '<div class="season"><img src="assets/serra.png" alt="" aria-hidden="true"><span class="sl">Época</span><span class="sv">'+esc(DB.epoca)+'</span></div>';
+  var season = '<div class="season"><div class="stop"><span><span class="sl">Época</span><span class="sv">'+esc(DB.epoca)+'</span></span>' + (me ? '<button type="button" class="lic-btn" id="licbtn" aria-expanded="false" aria-controls="licpanel">Licenças</button>' : '') + '</div><img src="assets/serra.png" alt="" aria-hidden="true"></div>' + (me ? '<div class="licpanel" id="licpanel" hidden><div class="licchips" id="licchips"></div><form class="form" id="licf"><label for="lfpa">Nº FPA</label><input id="lfpa" inputmode="numeric" autocomplete="off"><label for="latrp">Nº ATRP</label><input id="latrp" inputmode="numeric" autocomplete="off"><button class="btn" type="submit">Guardar</button><div id="licm"></div></form></div>' : '');
   var out = ola + season + cardAlertas();
   if (!me) return out + '<div class="panel"><h2>Quem és tu na equipa?</h2><p class="mute" style="margin:6px 0 12px">Liga a tua conta ao teu nome para veres os teus resultados.</p><form class="form" id="lf2"><label for="ls">O meu nome</label><select id="ls" required><option value="">A carregar…</option></select>' + formDados('l') + '<button class="btn" type="submit">Ligar</button><div id="lm2"></div></form></div>';
   var rs = DB.resultados.filter(function(r){ return r.atleta === me.id; }).sort(function(x,y){ return prova(x.prova).data < prova(y.prova).data ? -1 : 1; });
@@ -196,6 +196,16 @@ function pgPessoal(){
   return out + '<p class="note">P98 = melhor que 98% dos participantes. Calculado à geral, por género e por escalão.</p>';
 }
 
+function wireLicencas(){
+  var sb = sbClient(), btn = document.getElementById('licbtn'), pn = document.getElementById('licpanel'); if (!btn) return;
+  function chips(f, t){ document.getElementById('licchips').innerHTML = (f ? '<span class="chip">FPA '+esc(f)+'</span>' : '') + (t ? '<span class="chip">ATRP '+esc(t)+'</span>' : ''); btn.textContent = (f || t) ? 'Licenças ✓' : 'Licenças'; }
+  sb.rpc('pg_meus_dados').then(function(r){ var d = (r.data || [])[0]; if (!d) return; document.getElementById('lfpa').value = d.fpa || ''; document.getElementById('latrp').value = d.atrp || ''; chips(d.fpa, d.atrp); });
+  btn.addEventListener('click', function(){ pn.hidden = !pn.hidden; btn.setAttribute('aria-expanded', !pn.hidden); if (!pn.hidden) document.getElementById('lfpa').focus(); });
+  document.getElementById('licf').addEventListener('submit', function(e){
+    e.preventDefault(); var f = document.getElementById('lfpa').value.trim(), t = document.getElementById('latrp').value.trim(), m = document.getElementById('licm');
+    sb.rpc('pg_guardar_licencas', { f: f, t: t }).then(function(r){ if (r.error) return amsg(m, 'Não foi possível guardar: ' + r.error.message); chips(f, t); amsg(m, 'Guardado.', true); setTimeout(function(){ pn.hidden = true; btn.setAttribute('aria-expanded', 'false'); m.innerHTML = ''; }, 900); });
+  });
+}
 function wireLigar(){
   var sb = sbClient(), sel = document.getElementById('ls'); if (!sel) return;
   sb.rpc('pg_atletas_livres').then(function(r){
@@ -373,6 +383,7 @@ function route(){
   if (page === 'palavra-passe') wirePalavraPasse();
   if (page === 'meus-dados' && ME.atleta) wireMeusDados();
   if (page === 'pessoal' && !ME.atleta) wireLigar();
+  if (page === 'pessoal' && ME.atleta) wireLicencas();
   document.querySelectorAll('#dock a').forEach(function(a){ if (a.dataset.nav === nav) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   var t = { pessoal:'Pessoal', equipa:'Equipa', atletas:'Atletas', atleta:'Atleta', calendario:'Calendário', prova:'Prova', 'palavra-passe':'Palavra-passe' }[page];
   document.title = (t ? t + ' · ' : '') + 'Puro Gardunho Trail Team';

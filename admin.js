@@ -301,8 +301,8 @@ function pgAtletaEdit(id){
 function pgFicha(){
   shell('atletas', '<div class="row"><h1>Ficha da equipa</h1><span style="display:flex;gap:8px"><button class="btn small" id="fg" type="button">Gravar alterações</button><button class="btn ghost small" id="fx" type="button">Exportar (CSV)</button><a class="btn ghost small" href="#/admin/atletas">Voltar</a></span></div>' +
     '<p class="note">Escreve diretamente nas células e carrega em Gravar alterações. Só administradores com sessão iniciada veem esta página.</p><div id="fm"></div><div class="panel" style="overflow:auto"><div id="ft">A carregar…</div></div>');
-  var H = ['Atleta','Escalão','Data de nascimento','Cartão de Cidadão','NIF','Licença FPA','Contacto'];
-  var K = ['data_nasc','cc','nif','licenca','contacto'];
+  var H = ['Atleta','Escalão','Data de nascimento','Cartão de Cidadão','NIF','Nº FPA','Nº ATRP','Contacto'];
+  var K = ['data_nasc','cc','nif','licenca','atrp','contacto'];
   sbClient().from('dados_privados').select('*').then(function(r){
     if (r.error) { document.getElementById('ft').textContent = 'Não foi possível ler: ' + r.error.message; return; }
     var by = {}; (r.data || []).forEach(function(d){ by[d.atleta_id] = d; });
@@ -319,14 +319,14 @@ function pgFicha(){
       if (!mud.length) return msg(fm, 'Não há alterações para gravar.');
       Promise.all(mud.map(function(l){
         return after(sb.from('atletas').update({ escalao: l.escalao }).eq('id', l.id))
-          .then(function(){ return after(sb.from('dados_privados').upsert({ atleta_id: l.id, data_nasc: l.data_nasc, cc: l.cc, nif: l.nif, licenca: l.licenca, contacto: l.contacto, atualizado: new Date().toISOString() })); });
+          .then(function(){ return after(sb.from('dados_privados').upsert({ atleta_id: l.id, data_nasc: l.data_nasc, cc: l.cc, nif: l.nif, licenca: l.licenca, atrp: l.atrp, contacto: l.contacto, atualizado: new Date().toISOString() })); });
       })).then(function(){ return loadData(); }).then(function(d){ DB = d; ft.querySelectorAll('tr[data-mud]').forEach(function(tr){ delete tr.dataset.mud; }); msg(fm, mud.length + (mud.length === 1 ? ' atleta atualizado.' : ' atletas atualizados.'), true); })
         .catch(function(err){ msg(fm, 'Não foi possível gravar: ' + (err.message || err)); });
     };
     document.getElementById('fx').onclick = function(){
       var q = function(v){ return '"' + String(v == null ? '' : v).replace(/"/g,'""') + '"'; };
       var nomes = {}; DB.atletas.forEach(function(a){ nomes[a.id] = a.nome; });
-      var csv = '﻿' + [H].concat(linhas().map(function(l){ return [nomes[l.id], l.escalao, l.data_nasc, l.cc, l.nif, l.licenca, l.contacto]; })).map(function(x){ return x.map(q).join(';'); }).join('\r\n');
+      var csv = '﻿' + [H].concat(linhas().map(function(l){ return [nomes[l.id], l.escalao, l.data_nasc, l.cc, l.nif, l.licenca, l.atrp, l.contacto]; })).map(function(x){ return x.map(q).join(';'); }).join('\r\n');
       var u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       var l = document.createElement('a'); l.href = u; l.download = 'ficha-puro-gardunho.csv'; l.click(); URL.revokeObjectURL(u);
     };

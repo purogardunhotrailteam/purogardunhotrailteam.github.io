@@ -315,3 +315,15 @@ details.alertas .dot{width:10px;height:10px;border-radius:50%;background:var(--o
 @media(min-width:721px){.alpanel{left:auto;right:clamp(16px,4vw,48px);width:400px}}
 @keyframes alin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.alpanel{animation:none}}
+
+/* cartão da época: texto sobre fundo branco, serra em baixo a toda a largura */
+.season{display:flex;flex-direction:column;height:auto;padding:0;background:var(--white);border:1px solid var(--line)}
+.season .stop{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px 10px;background:var(--white)}
+.season .stop>span:first-child{display:flex;flex-direction:column}
+.season img{position:static;display:block;width:100%;height:96px;object-fit:cover;object-position:50% 100%;opacity:1}
+.season .sl{color:var(--orange-text);font-weight:700}
+.season .sv{color:var(--ink);font-size:34px;font-weight:800}
+.lic-btn{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--ink);background:var(--white);color:var(--ink);font-weight:600;font-size:14px}
+.lic-btn[aria-expanded="true"]{background:var(--ink);color:#fff}
+.licpanel{background:var(--paper);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.licchips{display:flex;gap:8px;flex-wrap:wrap}.licchips:empty{display:none}
