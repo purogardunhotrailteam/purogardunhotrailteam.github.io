@@ -6,7 +6,13 @@
 <title>Puro Gardunho Trail Team</title>
 <meta name="description" content="Resultados, atletas e calendário da Puro Gardunho Trail Team, Fundão.">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Puro Gardunho">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -22,7 +28,7 @@
   <span class="sponsors">Com o apoio de mbUP e Essenza</span>
 </header>
 <main id="main" tabindex="-1"></main>
-<footer class="valores" aria-label="Valores da equipa"><ul><li>Pertença</li><li>Descoberta</li><li>Respeito</li><li>Garra</li><li>Amizade</li></ul></footer>
+<footer class="valores" aria-label="Valores da equipa"><ul><li>Pertença</li><li>Descoberta</li><li>Respeito</li><li>Garra</li><li>Amizade</li></ul><button type="button" class="instalar" id="instalar" hidden>Instalar a app no telemóvel</button><p class="instalar-ajuda" id="instalar-ajuda" hidden></p></footer>
 <nav class="dock" id="dock" aria-label="Navegação principal" hidden>
   <a href="#/epoca" data-nav="epoca">Época</a>
   <a href="#/atletas" data-nav="atletas">Atletas</a>
@@ -40,5 +46,20 @@
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script src="admin.js"></script>
+<script>
+(function(){
+  if ('serviceWorker' in navigator) window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  var btn = document.getElementById('instalar'), aj = document.getElementById('instalar-ajuda'), ev = null;
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); ev = e; btn.hidden = false; });
+  window.addEventListener('appinstalled', function(){ btn.hidden = true; aj.hidden = true; });
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) btn.hidden = false;
+  btn.addEventListener('click', function(){
+    if (ev) { ev.prompt(); ev.userChoice.then(function(){ ev = null; btn.hidden = true; }); return; }
+    aj.hidden = false;
+    aj.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'No Safari: carrega em Partilhar e depois em "Adicionar ao ecrã principal".' : 'No menu do browser (três pontos), escolhe "Instalar app" ou "Adicionar ao ecrã inicial".';
+  });
+})();
+</script>
 </body>
 </html>
