@@ -36,6 +36,26 @@ revoke all on function pg_escolher_atleta(text) from public, anon;
 grant execute on function pg_atletas_livres() to authenticated;
 grant execute on function pg_escolher_atleta(text) to authenticated;
 
+-- Cada pessoa vê e guarda os SEUS dados (data de nascimento, CC, NIF); só os administradores veem os de todos
+create or replace function pg_meus_dados() returns table (data_nasc date, cc text, nif text) language sql stable security definer set search_path = public as $$
+  select d.data_nasc, d.cc, d.nif from dados_privados d
+  join perfis p on p.user_id = auth.uid() and d.atleta_id = coalesce(p.atleta_id, p.atleta_pedido);
+$$;
+create or replace function pg_guardar_meus_dados(dn date, c text, n text) returns void language plpgsql security definer set search_path = public as $$
+declare a text;
+begin
+  select coalesce(atleta_id, atleta_pedido) into a from perfis where user_id = auth.uid();
+  if a is null then raise exception 'Escolhe primeiro o teu nome no plantel'; end if;
+  if n is not null and n !~ '^[0-9]{9}$' then raise exception 'O NIF tem 9 dígitos'; end if;
+  insert into dados_privados (atleta_id, data_nasc, cc, nif, atualizado)
+  values (a, dn, nullif(trim(c), ''), nullif(trim(n), ''), now())
+  on conflict (atleta_id) do update set data_nasc = excluded.data_nasc, cc = excluded.cc, nif = excluded.nif, atualizado = now();
+end $$;
+revoke all on function pg_meus_dados() from public, anon;
+revoke all on function pg_guardar_meus_dados(date, text, text) from public, anon;
+grant execute on function pg_meus_dados() to authenticated;
+grant execute on function pg_guardar_meus_dados(date, text, text) to authenticated;
+
 -- 2) Quem é quem (funções usadas pelas regras)
 create or replace function pg_membro() returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from perfis where user_id = auth.uid() and estado = 'ativo');

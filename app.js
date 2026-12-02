@@ -107,11 +107,12 @@ function pgEspera(estado){
       var lista = (r.data || []);
       authShell('<div class="authbox"><h1 style="font-size:26px">Quem és tu na equipa?</h1><p>Escolhe o teu nome no plantel. Um administrador confirma e abre-te o acesso.</p>' +
         '<form class="form" id="ef"><label for="es">O meu nome</label><select id="es" required><option value="">Escolher…</option>' + lista.map(function(x){ return '<option value="'+esc(x.id)+'">'+esc(x.nome)+'</option>'; }).join('') + '</select>' +
-        '<button class="btn" type="submit">Pedir acesso</button><div id="em"></div></form>' +
+        formDados('e') + '<button class="btn" type="submit">Pedir acesso</button><div id="em"></div></form>' +
         '<button class="btn ghost small" id="aouro" type="button">Não estou na lista</button></div>');
       document.getElementById('ef').addEventListener('submit', function(e){
         e.preventDefault(); var v = document.getElementById('es').value; if (!v) return;
-        sb.rpc('pg_escolher_atleta', { a: v }).then(function(r2){ if (r2.error) return amsg(document.getElementById('em'), 'Não foi possível: ' + r2.error.message); if (ME_PERFIL) ME_PERFIL.atleta_pedido = v; espera((lista.find(function(x){ return x.id === v; }) || {}).nome); });
+        sb.rpc('pg_escolher_atleta', { a: v }).then(function(r2){ if (r2.error) return amsg(document.getElementById('em'), 'Não foi possível: ' + r2.error.message); if (ME_PERFIL) ME_PERFIL.atleta_pedido = v;
+          return guardarDados('e').then(function(r3){ if (r3.error) return amsg(document.getElementById('em'), 'Nome guardado, mas os dados não: ' + r3.error.message); espera((lista.find(function(x){ return x.id === v; }) || {}).nome); }); });
       });
       document.getElementById('aouro').addEventListener('click', function(){ espera(''); });
     });
@@ -120,6 +121,27 @@ function pgEspera(estado){
   else escolher();
 }
 function sair(){ sbClient().auth.signOut().then(function(){ ME = null; SESSION = null; DB = null; location.hash = ''; boot(); }); }
+
+function formDados(idp){
+  return '<label for="'+idp+'dn">Data de nascimento</label><input id="'+idp+'dn" type="date" required>' +
+    '<label for="'+idp+'cc">Cartão de Cidadão (número)</label><input id="'+idp+'cc" autocomplete="off" required>' +
+    '<label for="'+idp+'nf">NIF (9 dígitos)</label><input id="'+idp+'nf" inputmode="numeric" pattern="[0-9]{9}" maxlength="9" autocomplete="off" required>' +
+    '<p class="note">Usados apenas para inscrições em provas e seguro. Só os administradores da equipa os veem.</p>';
+}
+function lerDados(idp){ return { dn: document.getElementById(idp+'dn').value || null, c: document.getElementById(idp+'cc').value.trim(), n: document.getElementById(idp+'nf').value.trim() }; }
+function guardarDados(idp){ var d = lerDados(idp); return sbClient().rpc('pg_guardar_meus_dados', { dn: d.dn, c: d.c, n: d.n }); }
+function pgMeusDados(){
+  return '<div class="panel authpanel"><h1 style="font-size:28px">Os meus dados</h1><form class="form" id="mdf" style="margin-top:16px">' + formDados('m') + '<button class="btn" type="submit">Guardar</button><div id="mdm"></div></form></div>';
+}
+function wireMeusDados(){
+  var sb = sbClient();
+  sb.rpc('pg_meus_dados').then(function(r){ var d = (r.data || [])[0]; if (!d) return;
+    document.getElementById('mdn').value = d.data_nasc || ''; document.getElementById('mcc').value = d.cc || ''; document.getElementById('mnf').value = d.nif || ''; });
+  document.getElementById('mdf').addEventListener('submit', function(e){
+    e.preventDefault(); var m = document.getElementById('mdm');
+    guardarDados('m').then(function(r){ amsg(m, r.error ? 'Não foi possível guardar: ' + r.error.message : 'Dados guardados.', !r.error); });
+  });
+}
 
 function pgPalavraPasse(){
   return '<div class="panel authpanel"><h1 style="font-size:28px">Palavra-passe</h1>' +
@@ -158,7 +180,7 @@ function pgPessoal(){
   var ola = '<div class="ola"><span class="mute">Olá,</span><h1>'+esc(primeiro(me ? me.nome : (ME.perfil.nome_pedido || ME.perfil.email)))+'</h1></div>';
   var season = '<div class="season"><img src="assets/serra.png" alt="" aria-hidden="true"><span class="sl">Época</span><span class="sv">'+esc(DB.epoca)+'</span></div>';
   var out = ola + season + cardAlertas();
-  if (!me) return out + '<div class="panel"><h2>Quem és tu na equipa?</h2><p class="mute" style="margin:6px 0 12px">Liga a tua conta ao teu nome para veres os teus resultados.</p><form class="form" id="lf2"><label for="ls">O meu nome</label><select id="ls" required><option value="">A carregar…</option></select><button class="btn" type="submit">Ligar</button><div id="lm2"></div></form></div>';
+  if (!me) return out + '<div class="panel"><h2>Quem és tu na equipa?</h2><p class="mute" style="margin:6px 0 12px">Liga a tua conta ao teu nome para veres os teus resultados.</p><form class="form" id="lf2"><label for="ls">O meu nome</label><select id="ls" required><option value="">A carregar…</option></select>' + formDados('l') + '<button class="btn" type="submit">Ligar</button><div id="lm2"></div></form></div>';
   var rs = DB.resultados.filter(function(r){ return r.atleta === me.id; }).sort(function(x,y){ return prova(x.prova).data < prova(y.prova).data ? -1 : 1; });
   if (!rs.length) return out + '<div class="panel empty"><b>Ainda sem resultados nesta época</b><span class="mute">Quando as provas forem importadas, aparecem aqui.</span></div>';
   var best = rs.slice().sort(function(a,b){ return pct(b.geral) - pct(a.geral) || a.geral[0] - b.geral[0]; })[0], bp = prova(best.prova);
@@ -183,7 +205,7 @@ function wireLigar(){
     e.preventDefault(); if (!sel.value) return;
     sb.rpc('pg_escolher_atleta', { a: sel.value }).then(function(r){
       if (r.error) return amsg(document.getElementById('lm2'), 'Não foi possível: ' + r.error.message);
-      boot();
+      guardarDados('l').then(function(r3){ if (r3.error) return amsg(document.getElementById('lm2'), 'Ligado, mas os dados não ficaram guardados: ' + r3.error.message); boot(); });
     });
   });
 }
@@ -299,7 +321,7 @@ function renderHeader(){
   var aj = window.PGInstall && PGInstall.ajuda ? '<div class="ajuda" role="status">'+esc(PGInstall.ajuda)+'</div>' : '';
   hr.innerHTML = ins + '<button class="ibtn" id="bell" type="button" aria-label="Alertas da equipa: '+n+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>' + (n ? '<span class="cnt">'+n+'</span>' : '') + '</button>' +
     '<button class="ibtn av" id="avbtn" type="button" aria-haspopup="true" aria-expanded="'+state.menuOpen+'" aria-label="Conta">'+esc(sb)+'</button>' +
-    '<div class="menu" id="menu"'+(state.menuOpen?'':' hidden')+'><span class="mute mi">'+esc(ME.perfil.email || '')+'</span>' + (adm ? '<a href="#/admin">Administração</a>' : '') + '<a href="#/palavra-passe">Alterar palavra-passe</a><button type="button" id="msair">Terminar sessão</button></div>' + aj;
+    '<div class="menu" id="menu"'+(state.menuOpen?'':' hidden')+'><span class="mute mi">'+esc(ME.perfil.email || '')+'</span>' + (adm ? '<a href="#/admin">Administração</a>' : '') + '<a href="#/meus-dados">Os meus dados</a><a href="#/palavra-passe">Alterar palavra-passe</a><button type="button" id="msair">Terminar sessão</button></div>' + aj;
   if (ins) document.getElementById('inst').addEventListener('click', function(e){ e.stopPropagation(); PGInstall.run(); });
   document.getElementById('bell').addEventListener('click', function(){ state.alertOpen = true; state.menuOpen = false; if (location.hash === '#/pessoal') route(); else location.hash = '#/pessoal'; setTimeout(function(){ var el = document.getElementById('alertas'); if (el) { el.open = true; el.scrollIntoView({ block: 'center' }); } }, 30); });
   document.getElementById('avbtn').addEventListener('click', function(e){ e.stopPropagation(); state.menuOpen = !state.menuOpen; document.getElementById('menu').hidden = !state.menuOpen; this.setAttribute('aria-expanded', state.menuOpen); });
@@ -323,6 +345,7 @@ function route(){
   else if (page === 'calendario') html = pgCalendario();
   else if (page === 'prova') { html = pgProva(h[1]); nav = 'calendario'; }
   else if (page === 'palavra-passe') { html = pgPalavraPasse(); nav = ''; }
+  else if (page === 'meus-dados') { html = ME.atleta ? pgMeusDados() : pgNotFound(); nav = ''; }
   else html = pgNotFound();
   document.querySelector('.valores').hidden = false;
   document.getElementById('top').hidden = false;
@@ -331,6 +354,7 @@ function route(){
   renderHeader();
   main.innerHTML = html;
   if (page === 'palavra-passe') wirePalavraPasse();
+  if (page === 'meus-dados' && ME.atleta) wireMeusDados();
   if (page === 'pessoal' && !ME.atleta) wireLigar();
   document.querySelectorAll('#dock a').forEach(function(a){ if (a.dataset.nav === nav) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   var t = { pessoal:'Pessoal', equipa:'Equipa', atletas:'Atletas', atleta:'Atleta', calendario:'Calendário', prova:'Prova', 'palavra-passe':'Palavra-passe' }[page];
