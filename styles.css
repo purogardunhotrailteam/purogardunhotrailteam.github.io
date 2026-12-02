@@ -200,4 +200,6 @@ main{max-width:1360px;margin:0 auto;padding:20px clamp(16px,4vw,48px) 16px;displ
 .dbuild .dadd{justify-self:start}
 .ficha{border-collapse:collapse;width:100%;font-size:14px}
 .ficha th{text-align:left;font-weight:600;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-.ficha td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ficha td{padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ficha .inp{min-width:120px;min-height:40px;padding:8px 10px;font-size:14px}
+.ficha .inp.vazio{border-color:var(--orange)}
