@@ -31,7 +31,13 @@ function pgLogin(){
     '<form class="form" id="lf" style="margin-top:16px"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required>' +
     '<label for="pw">Palavra-passe</label><input id="pw" type="password" autocomplete="current-password" required>' +
     '<button class="btn" type="submit">Entrar</button><div id="lm"></div></form>' +
-    '<p class="note">As contas de administrador são criadas no Supabase (Authentication → Users).</p></div>');
+    '<button class="btn ghost small" id="fg" type="button" style="margin-top:12px">Esqueci-me da palavra-passe</button>' +
+    '<p class="note">As contas de administrador são criadas por convite no Supabase.</p></div>');
+  document.getElementById('fg').addEventListener('click', function(){
+    var em = document.getElementById('em').value.trim(), lm = document.getElementById('lm');
+    if (!em) return msg(lm, 'Escreve primeiro o teu email.');
+    sbClient().auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname }).then(function(){ msg(lm, 'Se o email tiver conta, vais receber um link para definir nova palavra-passe.', true); });
+  });
   document.getElementById('lf').addEventListener('submit', function(e){
     e.preventDefault();
     var lm = document.getElementById('lm');
@@ -233,6 +239,24 @@ function pgSocial(){
   });
   load();
 }
+
+/* ---------- definir palavra-passe (convite ou recuperação) ---------- */
+A.setPassword = function(){
+  var sb = sbClient();
+  if (!sb) return A.route([]);
+  sb.auth.getSession().then(function(r){
+    session = r.data.session;
+    if (!session) return pgLogin();
+    shell('', '<div class="panel" style="max-width:440px;margin:40px auto;width:100%"><h1 style="font-size:30px">Definir palavra-passe</h1>' +
+      '<form class="form" id="sf" style="margin-top:16px"><label for="p1">Nova palavra-passe (mínimo 8 caracteres)</label><input id="p1" type="password" minlength="8" autocomplete="new-password" required>' +
+      '<label for="p2">Repetir</label><input id="p2" type="password" minlength="8" autocomplete="new-password" required><button class="btn" type="submit">Guardar e entrar</button><div id="sfm"></div></form></div>');
+    document.getElementById('sf').addEventListener('submit', function(e){
+      e.preventDefault(); var p1 = document.getElementById('p1').value, sfm = document.getElementById('sfm');
+      if (p1 !== document.getElementById('p2').value) return msg(sfm, 'As palavras-passe não são iguais.');
+      sb.auth.updateUser({ password: p1 }).then(function(r){ if (r.error) return msg(sfm, 'Não foi possível guardar: ' + r.error.message); location.hash = '#/admin/importar'; });
+    });
+  });
+};
 
 /* ---------- router ---------- */
 A.route = function(parts){

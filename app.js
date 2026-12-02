@@ -4,6 +4,8 @@ var DB = null;
 var MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 var main = document.getElementById('main');
 var state = { calTab: 'prox', calPage: 0 };
+/* convite ou recuperação de palavra-passe vindos do email do Supabase */
+var AUTH_IN_URL = /access_token=|type=(invite|recovery)/.test(location.hash);
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function pct(a){ return a[1] > 1 ? Math.round((a[1]-a[0])/(a[1]-1)*100) : 100; }
@@ -167,6 +169,7 @@ function pgNotFound(){ return '<div class="empty"><h1>Página não encontrada</h
 
 /* ---------- router ---------- */
 function route(){
+  if (AUTH_IN_URL && window.PGAdmin) { AUTH_IN_URL = false; return window.PGAdmin.setPassword(); }
   var h = location.hash.replace(/^#\/?/, '').split('/'), page = h[0] || '';
   var html, nav = page;
   if (!page) html = pgEntrada();
