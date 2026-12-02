@@ -164,8 +164,8 @@ function pgEquipa(){
   var podE = res.filter(function(r){ return r.escalao[0] <= 3; }).length, podG = res.filter(function(r){ return r.geral[0] <= 3; }).length;
   var stats = [[DB.atletas.length,'atletas'],[res.length,'participações'],[feitas,'provas com resultados'],[podE,'pódios de escalão'],[podG,'pódios gerais']].map(function(x){ return '<div class="nm"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>'; }).join('');
   return '<div class="row"><h1>A equipa</h1><a class="btn ghost small" href="#/atletas">Ver atletas</a></div>' + gold + cardAlertas() +
-    '<section aria-label="Provas da equipa"><h2 class="sec">Provas, antes e depois de hoje</h2><div class="tlscroll">'+tl+'</div></section>' +
-    '<section aria-label="Números"><h2 class="sec">Números da época</h2><div class="nums">'+stats+'</div></section>';
+    '<section aria-label="Números"><h2 class="sec">Números da época</h2><div class="nums">'+stats+'</div></section>' +
+    '<section aria-label="Provas da equipa"><h2 class="sec">Provas, antes e depois de hoje</h2><div class="tlscroll">'+tl+'</div></section>';
 }
 
 function pgAtletas(){
@@ -256,9 +256,12 @@ function renderHeader(){
   var sb = ME && ME.atleta ? iniciais(ME.atleta.nome) : (ME ? iniciais(ME.perfil.nome_pedido || ME.perfil.email || '?') : '');
   var n = alertasEquipa().length, adm = ME.perfil.papel === 'admin';
   var hr = document.getElementById('hdr-r');
-  hr.innerHTML = '<button class="ibtn" id="bell" type="button" aria-label="Alertas da equipa: '+n+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>' + (n ? '<span class="cnt">'+n+'</span>' : '') + '</button>' +
+  var ins = window.PGInstall && PGInstall.ok ? '<button class="ibtn" id="inst" type="button" aria-label="Instalar a app no telemóvel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></button>' : '';
+  var aj = window.PGInstall && PGInstall.ajuda ? '<div class="ajuda" role="status">'+esc(PGInstall.ajuda)+'</div>' : '';
+  hr.innerHTML = ins + '<button class="ibtn" id="bell" type="button" aria-label="Alertas da equipa: '+n+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>' + (n ? '<span class="cnt">'+n+'</span>' : '') + '</button>' +
     '<button class="ibtn av" id="avbtn" type="button" aria-haspopup="true" aria-expanded="'+state.menuOpen+'" aria-label="Conta">'+esc(sb)+'</button>' +
-    '<div class="menu" id="menu"'+(state.menuOpen?'':' hidden')+'><span class="mute mi">'+esc(ME.perfil.email || '')+'</span>' + (adm ? '<a href="#/admin">Administração</a>' : '') + '<a href="#/palavra-passe">Alterar palavra-passe</a><button type="button" id="msair">Terminar sessão</button></div>';
+    '<div class="menu" id="menu"'+(state.menuOpen?'':' hidden')+'><span class="mute mi">'+esc(ME.perfil.email || '')+'</span>' + (adm ? '<a href="#/admin">Administração</a>' : '') + '<a href="#/palavra-passe">Alterar palavra-passe</a><button type="button" id="msair">Terminar sessão</button></div>' + aj;
+  if (ins) document.getElementById('inst').addEventListener('click', function(e){ e.stopPropagation(); PGInstall.run(); });
   document.getElementById('bell').addEventListener('click', function(){ state.alertOpen = true; state.menuOpen = false; if (location.hash === '#/pessoal') route(); else location.hash = '#/pessoal'; setTimeout(function(){ var el = document.getElementById('alertas'); if (el) { el.open = true; el.scrollIntoView({ block: 'center' }); } }, 30); });
   document.getElementById('avbtn').addEventListener('click', function(e){ e.stopPropagation(); state.menuOpen = !state.menuOpen; document.getElementById('menu').hidden = !state.menuOpen; this.setAttribute('aria-expanded', state.menuOpen); });
   document.getElementById('msair').addEventListener('click', sair);
@@ -303,7 +306,7 @@ main.addEventListener('click', function(e){
 });
 main.addEventListener('toggle', function(e){ if (e.target.id === 'alertas') state.alertOpen = e.target.open; }, true);
 document.addEventListener('click', function(e){ if (state.menuOpen && !e.target.closest('#menu') && !e.target.closest('#avbtn')) { state.menuOpen = false; var m = document.getElementById('menu'); if (m) m.hidden = true; } });
-window.addEventListener('hashchange', function(){ state.menuOpen = false; route(); });
+window.addEventListener('hashchange', function(){ state.menuOpen = false; if (window.PGInstall) PGInstall.ajuda = ''; route(); });
 
 /* ---------- dados: Supabase se configurado, senão data/epoca.json ---------- */
 var SB = null;

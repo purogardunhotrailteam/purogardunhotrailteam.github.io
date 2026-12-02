@@ -302,3 +302,5 @@ details.alertas .dot{width:10px;height:10px;border-radius:50%;background:var(--o
 .conta{display:grid;grid-template-columns:minmax(160px,1.4fr) repeat(3,minmax(110px,1fr)) auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .conta .cinfo{display:flex;flex-direction:column;min-width:0;word-break:break-all}
 @media(max-width:900px){.conta{grid-template-columns:1fr 1fr}.conta .cinfo{grid-column:1/-1}.conta .btn{grid-column:1/-1}}
+
+.ajuda{position:absolute;right:0;top:52px;width:min(86vw,300px);background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.4;z-index:19}
