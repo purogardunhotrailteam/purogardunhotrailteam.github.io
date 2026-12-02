@@ -3,7 +3,7 @@
 var DB = null;
 var MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 var main = document.getElementById('main');
-var state = { calTab: 'prox', calPage: 0, alertOpen: false, menuOpen: false };
+var state = { calTab: 'prox', calPage: 0, alertOpen: false, menuOpen: false, alertMenu: false };
 var ME = null, SESSION = null, ME_PERFIL = null;
 /* convite ou recuperação de palavra-passe vindos do email do Supabase */
 var AUTH_IN_URL = /access_token=|type=(invite|recovery)/.test(location.hash);
@@ -313,18 +313,31 @@ function pgProva(id){
 function pgNotFound(){ return '<div class="empty"><h1>Página não encontrada</h1><a class="btn" href="#/pessoal">Voltar à época</a></div>'; }
 
 /* ---------- router ---------- */
+function alertPanel(n){
+  var al = alertasEquipa();
+  var corpo = al.length ? '<p class="alt">' + n + ' ' + (n === 1 ? 'prova sem classificação coletiva' : 'provas sem classificação coletiva') + ', vê aqui onde podes ajudar a fechar a equipa.</p><div class="allist">' + al.map(function(x){
+    var dm = dmy(x.p.data);
+    return '<a class="al" href="#/prova/'+x.p.id+'"><span class="d">'+dm.d+' '+dm.m+'</span><span><b>'+esc(x.p.nome)+'</b>' + x.ds.map(function(d){ var s = distStatus(d); return '<span class="warn">'+esc(d.dist)+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+'</span>'; }).join('') + '</span></a>';
+  }).join('') + '</div>' : '<p class="alt">Sem alertas. Todas as provas têm a classificação coletiva garantida.</p>';
+  return '<div class="alpanel" id="alpanel" role="region" aria-label="Alertas da equipa"' + (state.alertMenu ? '' : ' hidden') + '>' + corpo + '</div>';
+}
+function toggleAlert(on){
+  state.alertMenu = on; if (on) { state.menuOpen = false; var m = document.getElementById('menu'); if (m) m.hidden = true; var av = document.getElementById('avbtn'); if (av) av.setAttribute('aria-expanded', 'false'); }
+  var p = document.getElementById('alpanel'), b = document.getElementById('bell');
+  if (p) p.hidden = !on; if (b) b.setAttribute('aria-expanded', on);
+}
 function renderHeader(){
   var sb = ME && ME.atleta ? iniciais(ME.atleta.nome) : (ME ? iniciais(ME.perfil.nome_pedido || ME.perfil.email || '?') : '');
   var n = alertasEquipa().length, adm = ME.perfil.papel === 'admin';
   var hr = document.getElementById('hdr-r');
   var ins = window.PGInstall && PGInstall.ok ? '<button class="ibtn" id="inst" type="button" aria-label="Instalar a app no telemóvel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></button>' : '';
   var aj = window.PGInstall && PGInstall.ajuda ? '<div class="ajuda" role="status">'+esc(PGInstall.ajuda)+'</div>' : '';
-  hr.innerHTML = ins + '<button class="ibtn" id="bell" type="button" aria-label="Alertas da equipa: '+n+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>' + (n ? '<span class="cnt">'+n+'</span>' : '') + '</button>' +
+  hr.innerHTML = ins + '<button class="ibtn" id="bell" type="button" aria-label="Alertas da equipa: '+n+'" aria-haspopup="true" aria-expanded="'+state.alertMenu+'" aria-controls="alpanel"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>' + (n ? '<span class="cnt">'+n+'</span>' : '') + '</button>' +
     '<button class="ibtn av" id="avbtn" type="button" aria-haspopup="true" aria-expanded="'+state.menuOpen+'" aria-label="Conta">'+esc(sb)+'</button>' +
-    '<div class="menu" id="menu"'+(state.menuOpen?'':' hidden')+'><span class="mute mi">'+esc(ME.perfil.email || '')+'</span>' + (adm ? '<a href="#/admin">Administração</a>' : '') + '<a href="#/meus-dados">Os meus dados</a><a href="#/palavra-passe">Alterar palavra-passe</a><button type="button" id="msair">Terminar sessão</button></div>' + aj;
+    '<div class="menu" id="menu"'+(state.menuOpen?'':' hidden')+'><span class="mute mi">'+esc(ME.perfil.email || '')+'</span>' + (adm ? '<a href="#/admin">Administração</a>' : '') + '<a href="#/meus-dados">Os meus dados</a><a href="#/palavra-passe">Alterar palavra-passe</a><button type="button" id="msair">Terminar sessão</button></div>' + aj + alertPanel(n);
   if (ins) document.getElementById('inst').addEventListener('click', function(e){ e.stopPropagation(); PGInstall.run(); });
-  document.getElementById('bell').addEventListener('click', function(){ state.alertOpen = true; state.menuOpen = false; if (location.hash === '#/pessoal') route(); else location.hash = '#/pessoal'; setTimeout(function(){ var el = document.getElementById('alertas'); if (el) { el.open = true; el.scrollIntoView({ block: 'center' }); } }, 30); });
-  document.getElementById('avbtn').addEventListener('click', function(e){ e.stopPropagation(); state.menuOpen = !state.menuOpen; document.getElementById('menu').hidden = !state.menuOpen; this.setAttribute('aria-expanded', state.menuOpen); });
+  document.getElementById('bell').addEventListener('click', function(e){ e.stopPropagation(); toggleAlert(!state.alertMenu); });
+  document.getElementById('avbtn').addEventListener('click', function(e){ e.stopPropagation(); toggleAlert(false); state.menuOpen = !state.menuOpen; document.getElementById('menu').hidden = !state.menuOpen; this.setAttribute('aria-expanded', state.menuOpen); });
   document.getElementById('msair').addEventListener('click', sair);
 }
 function route(){
@@ -373,8 +386,10 @@ main.addEventListener('click', function(e){
   if (b.dataset.auth) { pgEntrar(b.dataset.auth); }
 });
 main.addEventListener('toggle', function(e){ if (e.target.id === 'alertas') state.alertOpen = e.target.open; }, true);
-document.addEventListener('click', function(e){ if (state.menuOpen && !e.target.closest('#menu') && !e.target.closest('#avbtn')) { state.menuOpen = false; var m = document.getElementById('menu'); if (m) m.hidden = true; } });
-window.addEventListener('hashchange', function(){ state.menuOpen = false; if (window.PGInstall) PGInstall.ajuda = ''; route(); });
+document.addEventListener('click', function(e){ if (state.alertMenu && !e.target.closest('#alpanel')) toggleAlert(false);
+  if (state.menuOpen && !e.target.closest('#menu') && !e.target.closest('#avbtn')) { state.menuOpen = false; var m = document.getElementById('menu'); if (m) m.hidden = true; } });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { if (state.alertMenu) { toggleAlert(false); var b = document.getElementById('bell'); if (b) b.focus(); } if (state.menuOpen) { state.menuOpen = false; var m = document.getElementById('menu'); if (m) m.hidden = true; } } });
+window.addEventListener('hashchange', function(){ state.menuOpen = false; state.alertMenu = false; if (window.PGInstall) PGInstall.ajuda = ''; route(); });
 
 /* ---------- dados: Supabase se configurado, senão data/epoca.json ---------- */
 var SB = null;
