@@ -175,10 +175,12 @@ function route(){
   else if (page === 'atleta') { html = pgAtleta(h[1]); nav = 'atletas'; }
   else if (page === 'calendario') html = pgCalendario();
   else if (page === 'prova') { html = pgProva(h[1]); nav = 'calendario'; }
+  else if (page === 'admin') { return window.PGAdmin ? window.PGAdmin.route(h.slice(1)) : (main.innerHTML = '<div class="empty"><h1>Administração indisponível</h1></div>'); }
   else html = pgNotFound();
   var inside = !!page;
   document.getElementById('top').hidden = !inside;
   document.getElementById('dock').hidden = !inside;
+  document.getElementById('adock').hidden = true;
   main.innerHTML = html;
   document.querySelectorAll('.dock a').forEach(function(a){ if (a.dataset.nav === nav) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   var t = { epoca:'Época', atletas:'Atletas', atleta:'Atleta', calendario:'Calendário', prova:'Prova' }[page];
@@ -191,5 +193,45 @@ main.addEventListener('click', function(e){
   if (b.dataset.pg) { state.calPage += +b.dataset.pg; route(); }
 });
 window.addEventListener('hashchange', route);
-fetch('data/epoca.json', { cache: 'no-cache' }).then(function(r){ return r.json(); }).then(function(d){ DB = d; route(); })
-  .catch(function(){ main.innerHTML = '<div class="empty"><h1>Não foi possível carregar os dados</h1><span class="mute">Tenta recarregar a página.</span></div>'; });
+/* ---------- dados: Supabase se configurado, senão data/epoca.json ---------- */
+var SB = null;
+function sbClient(){
+  var c = window.PG_CONFIG || {};
+  if (!SB && c.supabaseUrl && c.supabaseKey && window.supabase) SB = window.supabase.createClient(c.supabaseUrl, c.supabaseKey);
+  return SB;
+}
+function loadData(){
+  var sb = sbClient();
+  if (!sb) return fetch('data/epoca.json', { cache: 'no-cache' }).then(function(r){ return r.json(); });
+  return Promise.all([
+    sb.from('atletas').select('*').eq('ativo', true).order('nome'),
+    sb.from('provas').select('*').order('data'),
+    sb.from('distancias').select('*').order('ordem'),
+    sb.from('inscricoes').select('*'),
+    sb.from('resultados').select('*')
+  ]).then(function(rs){
+    rs.forEach(function(r){ if (r.error) throw r.error; });
+    var at = rs[0].data, pv = rs[1].data, ds = rs[2].data, ins = rs[3].data, res = rs[4].data;
+    var byDist = {};
+    ds.forEach(function(d){ byDist[d.id] = d; });
+    var provas = pv.map(function(p){
+      return { id: p.id, data: p.data, nome: p.nome, local: p.local || '', tipo: p.tipo || '', fotos: p.fotos || '',
+        distancias: ds.filter(function(d){ return d.prova_id === p.id; }).map(function(d){
+          return { _id: d.id, dist: d.dist, min: d.min,
+            coletiva: d.col_lugar ? { lugar: d.col_lugar, total: d.col_total } : null,
+            inscritos: ins.filter(function(i){ return i.distancia_id === d.id && i.estado === 'inscrito'; }).map(function(i){ return i.atleta_id; }),
+            interessados: ins.filter(function(i){ return i.distancia_id === d.id && i.estado === 'interessado'; }).map(function(i){ return i.atleta_id; }) };
+        }) };
+    });
+    var resultados = res.filter(function(r){ return byDist[r.distancia_id]; }).map(function(r){
+      var d = byDist[r.distancia_id];
+      return { atleta: r.atleta_id, prova: d.prova_id, dist: d.dist, tempo: r.tempo, ritmo: r.ritmo,
+        geral: [r.geral_l, r.geral_t], genero: [r.gen_l, r.gen_t], escalao: [r.esc_l, r.esc_t, r.esc_nome || ''] };
+    }).filter(function(r){ return r.geral[0] && r.geral[1]; });
+    return { epoca: '2026/27', atletas: at, provas: provas, resultados: resultados };
+  });
+}
+function reload(){ return loadData().then(function(d){ DB = d; route(); }); }
+reload().catch(function(){
+  main.innerHTML = '<div class="empty"><h1>Não foi possível carregar os dados</h1><span class="mute">Tenta recarregar a página.</span></div>';
+});

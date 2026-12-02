@@ -1,0 +1,253 @@
+/* Puro Gardunho: back office. Só funciona com o Supabase configurado em config.js. */
+'use strict';
+(function(){
+var A = {};
+var session = null;
+
+function shell(active, html){
+  document.getElementById('top').hidden = false;
+  document.getElementById('dock').hidden = true;
+  var ad = document.getElementById('adock'); ad.hidden = !session;
+  ad.querySelectorAll('a').forEach(function(a){ if (a.dataset.anav === active) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  main.innerHTML = html;
+  document.title = 'Administração · Puro Gardunho';
+  window.scrollTo(0,0);
+}
+function norm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
+function driveImg(link){
+  if (!link) return '';
+  var m = /\/d\/([\w-]{20,})/.exec(link) || /[?&]id=([\w-]{20,})/.exec(link);
+  return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1200' : link;
+}
+function slug(s){ return norm(s).replace(/ /g,'-'); }
+function msg(el, text, ok){ el.innerHTML = '<div class="msg' + (ok ? ' ok' : '') + '" role="status">' + esc(text) + '</div>'; }
+function opts(list, sel){ return list.map(function(o){ return '<option value="'+esc(o[0])+'"'+(o[0]===sel?' selected':'')+'>'+esc(o[1])+'</option>'; }).join(''); }
+function after(p){ return p.then(function(r){ if (r && r.error) throw r.error; return r; }); }
+function distsOf(pid){ var p = prova(pid); return p ? p.distancias : []; }
+
+/* ---------- login ---------- */
+function pgLogin(){
+  shell('', '<div class="panel" style="max-width:440px;margin:40px auto;width:100%"><h1 style="font-size:30px">Administração</h1>' +
+    '<form class="form" id="lf" style="margin-top:16px"><label for="em">Email</label><input id="em" type="email" autocomplete="username" required>' +
+    '<label for="pw">Palavra-passe</label><input id="pw" type="password" autocomplete="current-password" required>' +
+    '<button class="btn" type="submit">Entrar</button><div id="lm"></div></form>' +
+    '<p class="note">As contas de administrador são criadas no Supabase (Authentication → Users).</p></div>');
+  document.getElementById('lf').addEventListener('submit', function(e){
+    e.preventDefault();
+    var lm = document.getElementById('lm');
+    sbClient().auth.signInWithPassword({ email: document.getElementById('em').value, password: document.getElementById('pw').value })
+      .then(function(r){ if (r.error) return msg(lm, 'Email ou palavra-passe errados.'); session = r.data.session; location.hash = '#/admin/importar'; });
+  });
+}
+
+/* ---------- importar resultados ---------- */
+function pgImportar(){
+  var provasOpts = DB.provas.slice().reverse().map(function(p){ return [p.id, dmy(p.data).d + ' ' + dmy(p.data).m + ' · ' + p.nome]; });
+  shell('importar', '<div class="row"><h1>Importar resultados</h1><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></div>' +
+    '<div class="grid2"><div class="panel form">' +
+    '<label for="ip">Prova</label><select id="ip">' + opts(provasOpts, (DB.provas.filter(isPast).slice(-1)[0] || {}).id) + '</select>' +
+    '<label for="id">Distância</label><select id="id"></select>' +
+    '<label for="it">Resultados (uma linha por atleta)</label>' +
+    '<textarea id="it" placeholder="Atleta; Tempo; Ritmo; Geral; Género; Escalão; Nome do escalão&#10;Tiago Afonso; 40:03; 4\'00&quot;; 38/496; 38/364; 7/62; M40"></textarea>' +
+    '<p class="note">Cola da folha de cálculo (separado por tabulação ou ponto e vírgula). Os lugares escrevem-se como 38/496.</p>' +
+    '<div class="grid2"><div><label for="cl">Coletiva: lugar</label><input id="cl" type="number" min="1" class="inp"></div><div><label for="ct">de quantas equipas</label><input id="ct" type="number" min="1" class="inp"></div></div>' +
+    '<label for="if">Pasta de fotos da prova (Google Drive)</label><input id="if" placeholder="https://drive.google.com/drive/folders/..." class="inp">' +
+    '<button class="btn" id="ib" type="button">Ver pré-visualização</button></div>' +
+    '<div class="panel"><h2>Pré-visualização</h2><div id="iv" style="margin-top:10px"><p class="mute">Cola os resultados e carrega em "Ver pré-visualização".</p></div></div></div>');
+  var ip = document.getElementById('ip'), idd = document.getElementById('id');
+  function fillD(){ var p = prova(ip.value); idd.innerHTML = opts(distsOf(ip.value).map(function(d){ return [String(d._id), d.dist]; }));
+    document.getElementById('if').value = p.fotos || ''; var d = distsOf(ip.value)[0]; showCol(); }
+  function showCol(){ var d = distsOf(ip.value).find(function(x){ return String(x._id) === idd.value; }) || {}; var c = d.coletiva || {};
+    document.getElementById('cl').value = c.lugar || ''; document.getElementById('ct').value = c.total || ''; }
+  ip.addEventListener('change', fillD); idd.addEventListener('change', showCol); fillD();
+  var parsed = [];
+  document.getElementById('ib').addEventListener('click', function(){
+    var lines = document.getElementById('it').value.split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
+    parsed = lines.map(function(l){
+      var c = l.split(/\t|;/).map(function(x){ return x.trim(); });
+      var pair = function(s){ var m = /(\d+)\s*(?:\/|de)\s*(\d+)/.exec(s || ''); return m ? [+m[1], +m[2]] : [null, null]; };
+      var n = norm(c[0]);
+      var at = DB.atletas.find(function(a){ return norm(a.nome) === n; }) ||
+        DB.atletas.find(function(a){ var w = norm(a.nome).split(' '); return w.length > 1 && n.indexOf(w[0]) === 0 && n.indexOf(w[w.length-1]) > 0; });
+      var g = pair(c[3]), q = pair(c[4]), e = pair(c[5]);
+      return { raw: c[0], at: at, tempo: c[1], ritmo: c[2], g: g, q: q, e: e, escn: c[6] || (at && at.escalao) || '', ok: !!(at && c[1] && g[0]) };
+    });
+    var bad = parsed.filter(function(r){ return !r.ok; }).length;
+    document.getElementById('iv').innerHTML = '<table class="res"><thead><tr><th>Atleta</th><th>Tempo</th><th>Geral</th><th>Escalão</th><th>Estado</th></tr></thead><tbody>' +
+      parsed.map(function(r){ return '<tr><td><b>' + esc(r.at ? r.at.nome : r.raw) + '</b></td><td class="t">' + esc(r.tempo) + '</td><td>' + (r.g[0] ? r.g[0] + '/' + r.g[1] : '?') + '</td><td>' + (r.e[0] ? r.e[0] + '/' + r.e[1] + ' ' + esc(r.escn) : '-') + '</td><td>' + (r.ok ? 'Pronto' : '<span class="warn">' + (r.at ? 'Falta tempo ou lugar' : 'Atleta não encontrado') + '</span>') + '</td></tr>'; }).join('') +
+      '</tbody></table><div id="im" style="margin:12px 0"></div>' +
+      (parsed.length ? '<button class="btn" id="is">Gravar ' + plural(parsed.length - bad, 'resultado', 'resultados') + '</button>' : '') +
+      (bad ? '<p class="note">As linhas com aviso não são gravadas. Acrescenta primeiro o atleta em "Atletas" ou corrige o nome.</p>' : '');
+    var is = document.getElementById('is');
+    if (is) is.addEventListener('click', save);
+  });
+  function save(){
+    var sb = sbClient(), did = +idd.value, im = document.getElementById('im');
+    var rows = parsed.filter(function(r){ return r.ok; }).map(function(r){
+      return { atleta_id: r.at.id, distancia_id: did, tempo: r.tempo, ritmo: r.ritmo || null, geral_l: r.g[0], geral_t: r.g[1], gen_l: r.q[0], gen_t: r.q[1], esc_l: r.e[0], esc_t: r.e[1], esc_nome: r.escn };
+    });
+    var cl = +document.getElementById('cl').value || null, ct = +document.getElementById('ct').value || null;
+    after(sb.from('resultados').upsert(rows, { onConflict: 'atleta_id,distancia_id' }))
+      .then(function(){ return after(sb.from('distancias').update({ col_lugar: cl, col_total: ct }).eq('id', did)); })
+      .then(function(){ return after(sb.from('provas').update({ fotos: document.getElementById('if').value.trim() || null }).eq('id', ip.value)); })
+      .then(function(){ return loadData(); }).then(function(d){ DB = d; msg(im, plural(rows.length,'resultado gravado','resultados gravados') + '. Já aparecem no site.', true); })
+      .catch(function(err){ msg(im, 'Não foi possível gravar: ' + (err.message || err)); });
+  }
+}
+
+/* ---------- provas e inscrições ---------- */
+function pgProvas(sub){
+  if (sub) return pgProvaEdit(sub);
+  var list = DB.provas.slice().reverse().map(function(p){
+    var dm = dmy(p.data);
+    return '<a href="#/admin/provas/' + p.id + '"><span><b>' + esc(p.nome) + '</b><br><span class="mute" style="font-size:13px">' + dm.d + ' ' + dm.m + ' · ' + esc(p.local) + ' · ' + esc(p.distancias.map(function(d){ return d.dist; }).join(', ')) + '</span></span><span class="mute">Editar</span></a>';
+  }).join('');
+  shell('provas', '<div class="row"><h1>Provas</h1><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></div><div class="grid2">' +
+    '<div class="panel form"><h2>Nova prova</h2><label for="nd">Data</label><input id="nd" type="date"><label for="nn">Nome</label><input id="nn"><label for="nl">Localidade</label><input id="nl">' +
+    '<label for="nt">Tipo</label><select id="nt">' + opts([['Trail','Trail'],['Estrada','Estrada'],['Pista','Pista']]) + '</select>' +
+    '<label for="nds">Distâncias (separadas por vírgula)</label><input id="nds" placeholder="18K Sprint, 30K Trail"><button class="btn" id="nb">Criar prova</button><div id="nm"></div></div>' +
+    '<div class="panel"><h2>Todas as provas</h2><div class="list" style="max-height:560px;overflow:auto">' + list + '</div></div></div>');
+  document.getElementById('nb').addEventListener('click', function(){
+    var sb = sbClient(), nm = document.getElementById('nm'), d = document.getElementById('nd').value, n = document.getElementById('nn').value.trim();
+    if (!d || !n) return msg(nm, 'Preenche a data e o nome.');
+    var id = slug(n) + '-' + d.slice(0,4);
+    var dists = document.getElementById('nds').value.split(',').map(function(x){ return x.trim(); }).filter(Boolean);
+    after(sb.from('provas').insert({ id: id, data: d, nome: n, local: document.getElementById('nl').value.trim(), tipo: document.getElementById('nt').value }))
+      .then(function(){ return dists.length ? after(sb.from('distancias').insert(dists.map(function(x, i){ return { prova_id: id, dist: x, ordem: i }; }))) : null; })
+      .then(function(){ return loadData(); }).then(function(dd){ DB = dd; location.hash = '#/admin/provas/' + id; })
+      .catch(function(err){ msg(nm, 'Não foi possível criar: ' + (err.message || err)); });
+  });
+}
+function pgProvaEdit(id){
+  var p = prova(id); if (!p) return shell('provas', '<div class="empty"><h1>Prova não encontrada</h1></div>');
+  var ats = DB.atletas.filter(function(a){ return !a.menor; });
+  var blocks = p.distancias.map(function(d){
+    var rows = ats.map(function(a){
+      var st = d.inscritos.indexOf(a.id) >= 0 ? 'inscrito' : d.interessados.indexOf(a.id) >= 0 ? 'interessado' : '';
+      return '<div class="insc-row"><span>' + esc(a.nome) + '</span><select class="inp" data-d="' + d._id + '" data-a="' + a.id + '" aria-label="Estado de ' + esc(a.nome) + ' em ' + esc(d.dist) + '">' + opts([['','Não vai'],['inscrito','Inscrito'],['interessado','Interessado']], st) + '</select></div>';
+    }).join('');
+    return '<div class="panel form"><div class="row"><h2>' + esc(d.dist) + '</h2></div>' +
+      '<div class="grid3"><div><label>Mínimo coletiva</label><input class="inp" type="number" min="1" data-min="' + d._id + '" value="' + d.min + '"></div>' +
+      '<div><label>Lugar coletiva</label><input class="inp" type="number" min="1" data-cl="' + d._id + '" value="' + ((d.coletiva || {}).lugar || '') + '"></div>' +
+      '<div><label>Total equipas</label><input class="inp" type="number" min="1" data-ct="' + d._id + '" value="' + ((d.coletiva || {}).total || '') + '"></div></div>' +
+      '<div style="max-height:300px;overflow:auto">' + rows + '</div></div>';
+  }).join('');
+  shell('provas', '<div class="row"><div><span class="mute">' + dmy(p.data).d + ' ' + dmy(p.data).m + ' · ' + esc(p.local) + '</span><h1>' + esc(p.nome) + '</h1></div><a class="btn ghost small" href="#/admin/provas">Voltar</a></div>' +
+    '<div class="panel form"><label for="pf">Pasta de fotos (Google Drive)</label><input id="pf" value="' + esc(p.fotos || '') + '" placeholder="https://drive.google.com/drive/folders/...">' +
+    '<label for="pd">Acrescentar distância</label><input id="pd" placeholder="ex.: 30K Trail"></div>' +
+    '<div class="dists">' + blocks + '</div><div id="pm"></div><button class="btn" id="ps">Gravar alterações</button>');
+  document.getElementById('ps').addEventListener('click', function(){
+    var sb = sbClient(), pm = document.getElementById('pm'), jobs = [];
+    jobs.push(after(sb.from('provas').update({ fotos: document.getElementById('pf').value.trim() || null }).eq('id', id)));
+    var nd = document.getElementById('pd').value.trim();
+    if (nd) jobs.push(after(sb.from('distancias').insert({ prova_id: id, dist: nd, ordem: p.distancias.length })));
+    p.distancias.forEach(function(d){
+      var g = function(attr){ var v = main.querySelector('[' + attr + '="' + d._id + '"]').value; return v ? +v : null; };
+      jobs.push(after(sb.from('distancias').update({ min: g('data-min') || 3, col_lugar: g('data-cl'), col_total: g('data-ct') }).eq('id', d._id)));
+    });
+    var ins = [], del = [];
+    main.querySelectorAll('select[data-d]').forEach(function(s){
+      if (s.value) ins.push({ distancia_id: +s.dataset.d, atleta_id: s.dataset.a, estado: s.value });
+      else del.push(s);
+    });
+    var dids = p.distancias.map(function(d){ return d._id; });
+    Promise.all(jobs)
+      .then(function(){ return dids.length ? after(sb.from('inscricoes').delete().in('distancia_id', dids)) : null; })
+      .then(function(){ return ins.length ? after(sb.from('inscricoes').insert(ins)) : null; })
+      .then(function(){ return loadData(); }).then(function(dd){ DB = dd; pgProvaEdit(id); msg(document.getElementById('pm'), 'Alterações gravadas.', true); })
+      .catch(function(err){ msg(pm, 'Não foi possível gravar: ' + (err.message || err)); });
+  });
+}
+
+/* ---------- atletas e dados privados ---------- */
+function pgAtletasAdm(sub){
+  if (sub) return pgAtletaEdit(sub);
+  var list = DB.atletas.map(function(a){ return '<a href="#/admin/atletas/' + a.id + '"><span><b>' + esc(a.nome) + '</b> <span class="mute">' + esc(a.escalao || '') + (a.menor ? ' · menor (iniciais)' : '') + '</span></span><span class="mute">Editar</span></a>'; }).join('');
+  shell('atletas', '<div class="row"><h1>Atletas</h1><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></div><div class="grid2">' +
+    '<div class="panel form"><h2>Novo atleta</h2><label for="an">Nome (menores: só iniciais)</label><input id="an"><label for="as">Sexo</label><select id="as">' + opts([['M','Masculino'],['F','Feminino']]) + '</select>' +
+    '<label for="ae">Escalão</label><input id="ae" placeholder="M40"><label><input type="checkbox" id="am" style="min-height:0;width:auto"> Menor de idade</label><button class="btn" id="ab">Acrescentar</button><div id="amsg"></div></div>' +
+    '<div class="panel"><h2>Plantel</h2><div class="list" style="max-height:560px;overflow:auto">' + list + '</div></div></div>');
+  document.getElementById('ab').addEventListener('click', function(){
+    var n = document.getElementById('an').value.trim(), am = document.getElementById('amsg'); if (!n) return msg(am, 'Escreve o nome.');
+    after(sbClient().from('atletas').insert({ id: slug(n), nome: n, sexo: document.getElementById('as').value, escalao: document.getElementById('ae').value.trim(), menor: document.getElementById('am').checked }))
+      .then(function(){ return loadData(); }).then(function(d){ DB = d; location.hash = '#/admin/atletas/' + slug(n); })
+      .catch(function(err){ msg(am, 'Não foi possível acrescentar: ' + (err.message || err)); });
+  });
+}
+function pgAtletaEdit(id){
+  var a = atleta(id); if (!a) return shell('atletas', '<div class="empty"><h1>Atleta não encontrado</h1></div>');
+  var sb = sbClient();
+  shell('atletas', '<div class="row"><h1>' + esc(a.nome) + '</h1><a class="btn ghost small" href="#/admin/atletas">Voltar</a></div><div class="grid2">' +
+    '<div class="panel form"><h2>Dados públicos</h2><label for="en">Nome</label><input id="en" value="' + esc(a.nome) + '"><label for="ee">Escalão</label><input id="ee" value="' + esc(a.escalao || '') + '">' +
+    '<label for="ef">Foto (link do ficheiro no Google Drive)</label><input id="ef" value="' + esc(a.foto || '') + '"><div id="efp"></div></div>' +
+    '<div class="panel form"><div class="row"><h2>Dados privados</h2><button class="btn ghost small" id="tog" type="button">Mostrar</button></div><p class="note">Só administradores. Não aparecem no site.</p>' +
+    '<label for="dn">Data de nascimento</label><input id="dn" type="password" class="masked"><label for="cc">Cartão de Cidadão</label><input id="cc" type="password" class="masked">' +
+    '<label for="nf">NIF</label><input id="nf" type="password" class="masked"><label for="lc">Licença FPA</label><input id="lc" type="password" class="masked"><label for="ct2">Contacto</label><input id="ct2" type="password" class="masked"></div></div>' +
+    '<div id="em2"></div><button class="btn" id="es">Gravar</button>');
+  var prev = function(){ var u = driveImg(document.getElementById('ef').value.trim()); document.getElementById('efp').innerHTML = u ? '<img src="' + esc(u) + '" alt="Pré-visualização da foto" style="width:140px;height:140px;object-fit:cover;border-radius:50%">' : ''; };
+  document.getElementById('ef').addEventListener('change', prev); prev();
+  var F = ['dn','cc','nf','lc','ct2'];
+  document.getElementById('tog').addEventListener('click', function(e){ var show = e.target.textContent === 'Mostrar'; F.forEach(function(f){ document.getElementById(f).type = show ? (f === 'dn' ? 'date' : 'text') : 'password'; }); e.target.textContent = show ? 'Esconder' : 'Mostrar'; });
+  sb.from('dados_privados').select('*').eq('atleta_id', id).maybeSingle().then(function(r){
+    var d = r.data || {}; document.getElementById('dn').value = d.data_nasc || ''; document.getElementById('cc').value = d.cc || ''; document.getElementById('nf').value = d.nif || ''; document.getElementById('lc').value = d.licenca || ''; document.getElementById('ct2').value = d.contacto || '';
+  });
+  document.getElementById('es').addEventListener('click', function(){
+    var em = document.getElementById('em2'), v = function(x){ return document.getElementById(x).value.trim() || null; };
+    after(sb.from('atletas').update({ nome: v('en'), escalao: v('ee'), foto: driveImg(v('ef')) || null }).eq('id', id))
+      .then(function(){ return after(sb.from('dados_privados').upsert({ atleta_id: id, data_nasc: v('dn'), cc: v('cc'), nif: v('nf'), licenca: v('lc'), contacto: v('ct2'), atualizado: new Date().toISOString() })); })
+      .then(function(){ return loadData(); }).then(function(d){ DB = d; msg(em, 'Gravado.', true); })
+      .catch(function(err){ msg(em, 'Não foi possível gravar: ' + (err.message || err)); });
+  });
+}
+
+/* ---------- redes sociais ---------- */
+function pgSocial(){
+  var sb = sbClient();
+  var provasOpts = [['','(sem prova)']].concat(DB.provas.slice().reverse().map(function(p){ return [p.id, p.nome]; }));
+  shell('social', '<div class="row"><h1>Redes sociais</h1><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></div>' +
+    '<div style="display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:16px" class="soc">' +
+    '<div class="panel form"><h2>Nova publicação</h2><label for="sp">Prova</label><select id="sp">' + opts(provasOpts) + '</select>' +
+    '<label for="sr">Onde</label><select id="sr">' + opts([['Instagram e Facebook','Instagram e Facebook'],['Instagram · story','Instagram · story'],['Facebook','Facebook']]) + '</select>' +
+    '<label for="sti">Título</label><input id="sti"><label for="si">Imagem (link do ficheiro no Google Drive)</label><input id="si" placeholder="https://drive.google.com/file/d/..."><div id="sip"></div>' +
+    '<label for="sl">Legenda</label><textarea id="sl" style="font-family:inherit;font-size:14px"></textarea><button class="btn" id="sb">Guardar cartão</button><div id="sm"></div></div>' +
+    '<div><h2 style="margin-bottom:10px">Publicações preparadas</h2><div class="grid3" id="sposts"><p class="mute">A carregar…</p></div></div></div>');
+  var si = document.getElementById('si');
+  si.addEventListener('change', function(){ var u = driveImg(si.value.trim()); document.getElementById('sip').innerHTML = u ? '<img src="' + esc(u) + '" alt="Pré-visualização da imagem" style="width:100%;height:120px;object-fit:cover;border-radius:10px">' : ''; });
+  function load(){
+    sb.from('publicacoes').select('*').order('criado', { ascending: false }).limit(9).then(function(r){
+      var el = document.getElementById('sposts'); if (!el) return;
+      if (r.error) return msg(el, 'Não foi possível carregar.');
+      el.innerHTML = r.data.length ? r.data.map(function(x){
+        return '<div class="post">' + (x.imagem ? '<img src="' + esc(x.imagem) + '" alt="' + esc(x.titulo || 'Imagem da publicação') + '">' : '<div class="noimg">Sem imagem</div>') +
+          '<div class="bd"><span class="note">' + esc(x.rede || '') + '</span><b>' + esc(x.titulo || '') + '</b><span class="cap">' + esc(x.legenda || '') + '</span>' +
+          '<div class="chips" style="margin-top:auto"><button class="btn small" data-copy="' + x.id + '">Copiar legenda</button><button class="btn ghost small" data-del="' + x.id + '">Apagar</button></div></div></div>';
+      }).join('') : '<p class="mute">Ainda não há publicações.</p>';
+      el.querySelectorAll('[data-copy]').forEach(function(b){ b.addEventListener('click', function(){ var x = r.data.find(function(y){ return String(y.id) === b.dataset.copy; }); navigator.clipboard.writeText(x.legenda || '').then(function(){ b.textContent = 'Copiada'; }); }); });
+      el.querySelectorAll('[data-del]').forEach(function(b){ b.addEventListener('click', function(){ if (confirm('Apagar esta publicação?')) sb.from('publicacoes').delete().eq('id', +b.dataset.del).then(load); }); });
+    });
+  }
+  document.getElementById('sb').addEventListener('click', function(){
+    var sm = document.getElementById('sm');
+    after(sb.from('publicacoes').insert({ prova_id: document.getElementById('sp').value || null, rede: document.getElementById('sr').value, titulo: document.getElementById('sti').value.trim(), legenda: document.getElementById('sl').value, imagem: driveImg(si.value.trim()) || null }))
+      .then(function(){ msg(sm, 'Cartão guardado.', true); load(); }).catch(function(err){ msg(sm, 'Não foi possível guardar: ' + (err.message || err)); });
+  });
+  load();
+}
+
+/* ---------- router ---------- */
+A.route = function(parts){
+  var sb = sbClient();
+  if (!sb) { document.getElementById('top').hidden = false; document.getElementById('dock').hidden = true; main.innerHTML = '<div class="panel empty"><h1>Back office por ativar</h1><span class="mute">Falta colar a chave pública do Supabase em config.js.</span></div>'; return; }
+  sb.auth.getSession().then(function(r){
+    session = r.data.session;
+    var page = parts[0] || '';
+    if (!session) return pgLogin();
+    if (page === 'sair') return sb.auth.signOut().then(function(){ session = null; location.hash = '#/epoca'; });
+    if (page === 'provas') return pgProvas(parts[1]);
+    if (page === 'atletas') return pgAtletasAdm(parts[1]);
+    if (page === 'social') return pgSocial();
+    return pgImportar();
+  });
+};
+window.PGAdmin = A;
+})();

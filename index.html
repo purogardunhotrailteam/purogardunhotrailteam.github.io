@@ -26,7 +26,18 @@
   <a href="#/epoca" data-nav="epoca">Época</a>
   <a href="#/atletas" data-nav="atletas">Atletas</a>
   <a href="#/calendario" data-nav="calendario">Calendário</a>
+  <a href="#/admin" class="dock-admin">Admin</a>
 </nav>
+<nav class="dock" id="adock" aria-label="Administração" hidden>
+  <a href="#/admin/importar" data-anav="importar">Importar</a>
+  <a href="#/admin/provas" data-anav="provas">Provas</a>
+  <a href="#/admin/atletas" data-anav="atletas">Atletas</a>
+  <a href="#/admin/social" data-anav="social">Redes sociais</a>
+  <a href="#/epoca" class="dock-admin">Ver site</a>
+</nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
 <script src="app.js"></script>
+<script src="admin.js"></script>
 </body>
 </html>
