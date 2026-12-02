@@ -32,6 +32,7 @@
 <nav class="dock" id="dock" aria-label="Navegação principal" hidden>
   <a href="#/pessoal" data-nav="pessoal">Pessoal</a>
   <a href="#/equipa" data-nav="equipa">Equipa</a>
+  <a href="#/atletas" data-nav="atletas">Atletas</a>
   <a href="#/calendario" data-nav="calendario">Calendário</a>
 </nav>
 <nav class="dock adm" id="adock" aria-label="Administração" hidden>
@@ -56,7 +57,7 @@
   function refresh(){ if (window.renderHeader && window.ME) renderHeader(); }
   window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); ev = e; I.ok = true; refresh(); });
   window.addEventListener('appinstalled', function(){ I.ok = false; I.ajuda = ''; refresh(); });
-  if (ios) I.ok = true;
+  I.ok = true;
   I.run = function(){
     if (ev) { ev.prompt(); ev.userChoice.then(function(){ ev = null; I.ok = false; refresh(); }); return; }
     I.ajuda = ios ? 'No Safari: carrega em Partilhar e depois em "Adicionar ao ecrã principal".' : 'No menu do browser (três pontos), escolhe "Instalar app" ou "Adicionar ao ecrã inicial".';

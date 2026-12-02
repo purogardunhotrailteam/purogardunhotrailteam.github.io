@@ -224,7 +224,7 @@ function pgEquipa(){
   var res = DB.resultados, feitas = past.filter(function(p){ return resOf(p.id).length; }).length;
   var podE = res.filter(function(r){ return r.escalao[0] <= 3; }).length, podG = res.filter(function(r){ return r.geral[0] <= 3; }).length;
   var stats = [[DB.atletas.length,'atletas'],[res.length,'participações'],[feitas,'provas com resultados'],[podE,'pódios de escalão'],[podG,'pódios gerais']].map(function(x){ return '<div class="nm"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>'; }).join('');
-  return '<div class="row"><h1>A equipa</h1><a class="btn ghost small" href="#/atletas">Ver atletas</a></div>' + gold + cardAlertas() +
+  return '<div class="row"><h1>A equipa</h1></div>' + gold + cardAlertas() +
     '<section aria-label="Números"><h2 class="sec">Números da época</h2><div class="nums">'+stats+'</div></section>' +
     '<section aria-label="Provas da equipa"><h2 class="sec">Provas, antes e depois de hoje</h2><div class="tlscroll">'+tl+'</div></section>';
 }
@@ -234,7 +234,7 @@ function pgAtletas(){
     var n = DB.resultados.filter(function(r){ return r.atleta === a.id; }).length;
     return '<a class="card" href="#/atleta/'+a.id+'"><span class="ph">'+photo(a)+'<span>'+esc(iniciais(a.nome))+'</span></span><span class="tx"><b>'+esc(a.nome)+'</b><span>'+esc(a.escalao || 'Escalão por definir')+'</span><span>'+plural(n,'prova','provas')+'</span></span></a>';
   }).join('');
-  return '<div class="row"><h1>Atletas</h1><span class="mute">Clica num atleta para ver a página individual</span></div><div class="cards">'+list+'</div>';
+  return '<div class="row"><h1>Atletas</h1><span class="mute">Toca num atleta para ver os resultados dele</span></div><input class="inp" id="busca" type="search" placeholder="Procurar atleta" aria-label="Procurar atleta" autocomplete="off"><div class="cards" id="cards">'+list+'</div>';
 }
 
 function pgAtleta(id){
@@ -340,8 +340,8 @@ function route(){
   var html, nav = page;
   if (page === 'pessoal') html = pgPessoal();
   else if (page === 'equipa') html = pgEquipa();
-  else if (page === 'atletas') { html = pgAtletas(); nav = 'equipa'; }
-  else if (page === 'atleta') { html = pgAtleta(h[1]); nav = (ME.atleta && ME.atleta.id === h[1]) ? 'pessoal' : 'equipa'; }
+  else if (page === 'atletas') html = pgAtletas();
+  else if (page === 'atleta') { html = pgAtleta(h[1]); nav = (ME.atleta && ME.atleta.id === h[1]) ? 'pessoal' : 'atletas'; }
   else if (page === 'calendario') html = pgCalendario();
   else if (page === 'prova') { html = pgProva(h[1]); nav = 'calendario'; }
   else if (page === 'palavra-passe') { html = pgPalavraPasse(); nav = ''; }
@@ -353,6 +353,10 @@ function route(){
   document.getElementById('adock').hidden = true;
   renderHeader();
   main.innerHTML = html;
+  if (page === 'atletas') document.getElementById('busca').addEventListener('input', function(){
+    var q = this.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    document.querySelectorAll('#cards .card').forEach(function(c){ c.hidden = q && c.textContent.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').indexOf(q) < 0; });
+  });
   if (page === 'palavra-passe') wirePalavraPasse();
   if (page === 'meus-dados' && ME.atleta) wireMeusDados();
   if (page === 'pessoal' && !ME.atleta) wireLigar();

@@ -304,3 +304,7 @@ details.alertas .dot{width:10px;height:10px;border-radius:50%;background:var(--o
 @media(max-width:900px){.conta{grid-template-columns:1fr 1fr}.conta .cinfo{grid-column:1/-1}.conta .btn{grid-column:1/-1}}
 
 .ajuda{position:absolute;right:0;top:52px;width:min(86vw,300px);background:var(--ink);color:#fff;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.4;z-index:19}
+
+#busca{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;background:var(--white)}
+.card[hidden]{display:none}
+@media(max-width:720px){.cards{grid-template-columns:1fr}.dock a{font-size:13px;padding:0 4px}}
