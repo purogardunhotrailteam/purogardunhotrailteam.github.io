@@ -329,3 +329,5 @@ details.alertas .dot{width:10px;height:10px;border-radius:50%;background:var(--o
 .licchips{display:flex;gap:8px;flex-wrap:wrap}.licchips:empty{display:none}
 
 .versao{text-align:center;font-size:10px;color:var(--grey);margin:6px 0 0}
+.season img{height:auto;max-height:190px;aspect-ratio:1200/345;object-fit:cover;object-position:50% 38%}
+@media(min-width:721px){.season img{aspect-ratio:auto;height:190px}}
