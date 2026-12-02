@@ -28,14 +28,14 @@ function colTxt(c){ return c ? c.lugar + '.º de ' + c.total + ' equipas' : ''; 
 function pastSummary(p){
   var cols = p.distancias.filter(function(d){ return d.coletiva; });
   if (cols.length) return cols.map(function(d){ return (p.distancias.length > 1 ? d.dist + ': ' : '') + colTxt(d.coletiva); }).join(' · ');
-  return resOf(p.id).length ? 'Sem coletiva' : 'Resultados por importar';
+  return resOf(p.id).length ? 'Sem classificação coletiva' : 'Resultados por importar';
 }
 function distLines(p){
   return p.distancias.map(function(d){
     var s = distStatus(d);
     var line = '<b>' + esc(d.dist) + ' · ' + plural(s.n,'inscrito','inscritos') + '</b>';
-    if (s.ok) line += '<span>coletiva ok</span>';
-    if (s.alerta) line += '<span class="warn">' + (s.falta > 1 ? 'Faltam ' : 'Falta ') + s.falta + ' p/ coletiva</span>';
+    if (s.ok) line += '<span>classificação coletiva ok</span>';
+    if (s.alerta) line += '<span class="warn">' + (s.falta > 1 ? 'Faltam ' : 'Falta ') + s.falta + ' para a classificação coletiva</span>';
     return '<span class="dl">' + line + '</span>';
   }).join('');
 }
@@ -74,12 +74,12 @@ function pgEpoca(){
   var tiles =
     '<div class="tile season"><img src="assets/serra.png" alt=""><span class="v">Época '+esc(DB.epoca)+'</span></div>' +
     (next ? '<a class="tile dark" href="#/prova/'+next.id+'"><span class="l">Próxima · '+dmy(next.data).d+' '+dmy(next.data).m+'</span><span class="v">'+esc(next.nome)+'</span><span class="s">'+esc(nextSub)+'</span></a>' : '') +
-    (lastCol ? '<a class="tile orange" href="#/prova/'+lastCol.p.id+'"><span class="l">Coletiva · '+esc(lastCol.p.nome)+'</span><span class="v">'+lastCol.d.coletiva.lugar+'.º de '+lastCol.d.coletiva.total+'</span><span class="s">Melhor: '+best.d.coletiva.lugar+'.º de '+best.d.coletiva.total+' · '+esc(best.p.nome)+'</span></a>' : '') +
+    (lastCol ? '<a class="tile orange" href="#/prova/'+lastCol.p.id+'"><span class="l">Classificação coletiva · '+esc(lastCol.p.nome)+'</span><span class="v">'+lastCol.d.coletiva.lugar+'.º de '+lastCol.d.coletiva.total+'</span><span class="s">Melhor: '+best.d.coletiva.lugar+'.º de '+best.d.coletiva.total+' · '+esc(best.p.nome)+'</span></a>' : '') +
     '<a class="tile" href="#/atletas"><span class="l">Atletas</span><span class="v">'+DB.atletas.filter(function(a){return !a.menor;}).length+'</span><span class="s">plantel e páginas individuais</span></a>' +
     '<a class="tile" href="#/calendario"><span class="l">Participações</span><span class="v">'+res.length+'</span><span class="s">'+plural(feitas,'prova com resultados','provas com resultados')+'</span></a>' +
     '<div class="tile"><span class="l">Pódios gerais</span><span class="v">'+podG.length+'</span><span class="s">'+esc(podGSub)+'</span></div>' +
     '<div class="tile"><span class="l">Pódios de escalão</span><span class="v">'+podE.length+'</span><span class="s">'+esc(podESub)+'</span></div>' +
-    '<a class="tile alert" href="#/calendario"><span class="l">Alerta</span><span class="v">'+plural(alertas,'prova','provas')+' sem coletiva garantida</span><span class="s">ver por distância</span></a>';
+    '<a class="tile alert" href="#/calendario"><span class="l">Alerta</span><span class="v">'+plural(alertas,'prova','provas')+' sem classificação coletiva garantida</span><span class="s">ver por distância</span></a>';
   return '<div class="row"><h1>A época, prova a prova</h1><a class="btn ghost small" href="#/calendario">Calendário completo</a></div>' +
     '<div class="timeline">'+cards+'</div><div class="tiles">'+tiles+'</div>';
 }
@@ -129,11 +129,11 @@ function pgCalendario(){
       var lines = p.distancias.map(function(d){
         var s = distStatus(d);
         return '<span class="dl"><b>'+esc(d.dist)+'</b><span>'+plural(s.n,'inscrito','inscritos')+(s.i?' + '+plural(s.i,'interessado','interessados'):'')+'</span>' +
-          (s.ok ? '<span>Coletiva garantida</span>' : '') + (s.alerta ? '<span class="badge">'+(s.falta>1?'Faltam ':'Falta ')+s.falta+' para a coletiva</span>' : '') + '</span>';
+          (s.ok ? '<span>Classificação coletiva garantida</span>' : '') + (s.alerta ? '<span class="badge">'+(s.falta>1?'Faltam ':'Falta ')+s.falta+' para a classificação coletiva</span>' : '') + '</span>';
       }).join('');
       return '<a class="ev" href="#/prova/'+p.id+'"><span class="date"><b>'+dm.d+'</b><span>'+dm.m+'</span></span><span><span class="n">'+esc(p.nome)+'</span><br><span class="s">'+esc(p.local)+' · '+esc(p.tipo)+'</span>'+lines+'</span></a>';
     }).join('') + '</div>' +
-    '<div class="row"><span class="note">Coletiva: mínimo de 3 atletas por distância, salvo indicação da prova.</span><span class="pager"><button class="btn ghost small" data-pg="-1"'+(state.calPage===0?' disabled':'')+'>Anterior</button>Página '+(state.calPage+1)+' de '+np+'<button class="btn ghost small" data-pg="1"'+(state.calPage>=np-1?' disabled':'')+'>Seguinte</button></span></div>';
+    '<div class="row"><span class="note">Classificação coletiva: mínimo de 3 atletas por distância, salvo indicação da prova.</span><span class="pager"><button class="btn ghost small" data-pg="-1"'+(state.calPage===0?' disabled':'')+'>Anterior</button>Página '+(state.calPage+1)+' de '+np+'<button class="btn ghost small" data-pg="1"'+(state.calPage>=np-1?' disabled':'')+'>Seguinte</button></span></div>';
   } else {
     body = '<div class="done">' + past.map(function(p){
       var dm = dmy(p.data);
@@ -158,8 +158,8 @@ function pgProva(id){
     }
     var s = distStatus(d);
     var ppl = d.inscritos.map(function(x){ return '<a href="#/atleta/'+x+'">'+esc(atleta(x).nome)+'</a>'; }).concat(d.interessados.map(function(x){ return '<a href="#/atleta/'+x+'">'+esc(atleta(x).nome)+' <span class="mute">(interessado)</span></a>'; })).join('');
-    var stat = s.ok ? '<b>Coletiva garantida · '+plural(s.n,'inscrito','inscritos')+'</b>' : s.alerta ? '<span class="badge">'+plural(s.n,'inscrito','inscritos')+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+' para a coletiva</span>' : '<span class="mute">Sem inscritos · sem coletiva</span>';
-    return '<section class="panel"><div class="row"><h2>'+esc(d.dist)+'</h2><span class="note">Mínimo '+d.min+' para a coletiva</span></div><p>'+stat+'</p><div class="people">'+(ppl || '<span class="mute">Ainda ninguém nesta distância.</span>')+'</div></section>';
+    var stat = s.ok ? '<b>Classificação coletiva garantida · '+plural(s.n,'inscrito','inscritos')+'</b>' : s.alerta ? '<span class="badge">'+plural(s.n,'inscrito','inscritos')+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+' para a classificação coletiva</span>' : '<span class="mute">Sem inscritos · sem classificação coletiva</span>';
+    return '<section class="panel"><div class="row"><h2>'+esc(d.dist)+'</h2><span class="note">Mínimo '+d.min+' para a classificação coletiva</span></div><p>'+stat+'</p><div class="people">'+(ppl || '<span class="mute">Ainda ninguém nesta distância.</span>')+'</div></section>';
   }).join('');
   if (pastP && !rs.length) blocks = '<div class="panel empty"><b>Resultados por importar</b><span class="mute">Ainda não foram carregados os resultados desta prova.</span></div>';
   var fotos = p.fotos ? '<a class="btn ghost" href="'+esc(p.fotos)+'" target="_blank" rel="noopener">Ver as fotos da prova</a>' : '';

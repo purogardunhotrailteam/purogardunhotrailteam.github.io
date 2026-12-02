@@ -77,14 +77,14 @@ function pgImportar(){
     '<div class="grid2"><div class="panel form">' +
     '<label for="ip">Prova</label><select id="ip">' + opts(provasOpts, (DB.provas.filter(isPast).slice(-1)[0] || {}).id) + '</select>' +
     '<label for="id">Distância</label><select id="id"></select>' +
-    '<div class="ocr"><label for="iimg">Ler de screenshots (um ou mais)</label><input id="iimg" type="file" accept="image/*" multiple class="inp">' +
+    '<div class="ocr"><label for="iimg">Ler de screenshots (podes juntar vários: resultados e classificação coletiva)</label><input id="iimg" type="file" accept="image/*" multiple class="inp">' +
     '<label for="itot">Total de participantes (para o lugar geral)</label><input id="itot" type="number" min="1" class="inp" placeholder="ex.: 496">' +
     '<button class="btn ghost small" id="iocr" type="button">Ler screenshots</button><div id="iom"></div>' +
     '<p class="note">Também podes colar um screenshot com Ctrl+V. A leitura é feita neste computador, sem contas nem custos, e pode errar: confirma sempre os números no texto abaixo antes de gravar.</p></div>' +
     '<label for="it">Resultados (uma linha por atleta)</label>' +
     '<textarea id="it" placeholder="Atleta; Tempo; Ritmo; Geral; Género; Escalão; Nome do escalão&#10;Tiago Afonso; 40:03; 4\'00&quot;; 38/496; 38/364; 7/62; M40"></textarea>' +
     '<p class="note">Cola da folha de cálculo (separado por tabulação ou ponto e vírgula). Os lugares escrevem-se como 38/496.</p>' +
-    '<div class="grid2"><div><label for="cl">Coletiva: lugar</label><input id="cl" type="number" min="1" class="inp"></div><div><label for="ct">de quantas equipas</label><input id="ct" type="number" min="1" class="inp"></div></div>' +
+    '<div class="grid2"><div><label for="cl">Classificação coletiva: lugar</label><input id="cl" type="number" min="1" class="inp"></div><div><label for="ct">de quantas equipas</label><input id="ct" type="number" min="1" class="inp"></div></div>' +
     '<label for="if">Pasta de fotos da prova (Google Drive)</label><input id="if" placeholder="https://drive.google.com/drive/folders/..." class="inp">' +
     '<button class="btn" id="ib" type="button">Ver pré-visualização</button></div>' +
     '<div class="panel"><h2>Pré-visualização</h2><div id="iv" style="margin-top:10px"><p class="mute">Cola os resultados e carrega em "Ver pré-visualização".</p></div></div></div>');
@@ -102,11 +102,15 @@ function pgImportar(){
     Array.prototype.forEach.call((e.clipboardData || {}).items || [], function(i){ if (i.type.indexOf('image') === 0) imgs.push(i.getAsFile()); });
     msg(document.getElementById('iom'), imgs.length + ' imagem(ns) pronta(s).', true);
   });
+  var ocrTeams = { lugar: 0, max: 0 };
   function ocrLines(text){
     var tot = document.getElementById('itot').value, out = [];
     text.split(/\r?\n/).forEach(function(l){
-      var n = norm(l);
-      var at = DB.atletas.find(function(a){ var w = norm(a.nome).split(' '); return w.length > 1 && n.indexOf(w[0]) >= 0 && n.indexOf(w[w.length-1]) >= 0; });
+      var n = norm(l), rk = /^\W*(\d{1,3})\b/.exec(l);
+      if (rk && /[a-z]{3}/i.test(l) && !/\d{1,2}:\d{2}/.test(l)) ocrTeams.max = Math.max(ocrTeams.max, +rk[1]);
+      if (rk && n.indexOf('gardunho') >= 0) ocrTeams.lugar = +rk[1];
+      var hay = ' ' + n + ' ';
+      var at = DB.atletas.find(function(a){ var w = norm(a.nome).split(' '); return !a.menor && w.length > 1 && w[0].length > 2 && w[w.length-1].length > 2 && hay.indexOf(' ' + w[0] + ' ') >= 0 && hay.indexOf(' ' + w[w.length-1] + ' ') >= 0; });
       if (!at) return;
       var t = /\b(\d{1,2}:\d{2}(?::\d{2})?)\b/.exec(l.replace(/[.,]\d+(?=\s|$)/g, ''));
       var r = /\b(\d{1,2})\s*['’′:]\s*(\d{2})\s*["”″]?(?:\/km)?/.exec(l.replace(t ? t[1] : '', ''));
@@ -124,9 +128,12 @@ function pgImportar(){
     loadOcr().then(function(){
       return imgs.reduce(function(p, f, i){ return p.then(function(){ msg(om, 'A ler imagem ' + (i + 1) + ' de ' + imgs.length + '…', true); return Tesseract.recognize(f, 'por').then(function(r){ all = all.concat(ocrLines(r.data.text)); }); }); }, Promise.resolve());
     }).then(function(){
+      var tm = '';
+      if (ocrTeams.lugar) { document.getElementById('cl').value = ocrTeams.lugar; if (ocrTeams.max >= ocrTeams.lugar) document.getElementById('ct').value = ocrTeams.max; tm = ' Classificação coletiva: ' + ocrTeams.lugar + '.º de ' + (ocrTeams.max >= ocrTeams.lugar ? ocrTeams.max : '?') + ' (confirma).'; }
+      ocrTeams = { lugar: 0, max: 0 };
       var ta = document.getElementById('it'); ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + all.join('\n');
       imgs = []; document.getElementById('iimg').value = '';
-      msg(om, all.length ? 'Encontrei ' + all.length + ' atleta(s) da equipa. Confirma os números no texto e completa género e escalão.' : 'Não encontrei nomes de atletas da equipa. Tenta uma imagem mais nítida ou escreve os resultados.', !!all.length);
+      msg(om, (all.length ? 'Encontrei ' + all.length + ' atleta(s) da equipa. Confirma os números no texto e completa género e escalão.' : 'Não encontrei nomes de atletas da equipa.') + tm, !!(all.length || tm));
     }).catch(function(err){ msg(om, err.message || String(err)); }).then(function(){ btn.disabled = false; });
   });
   var parsed = [];
@@ -197,8 +204,8 @@ function pgProvaEdit(id){
       return '<div class="insc-row"><span>' + esc(a.nome) + '</span><select class="inp" data-d="' + d._id + '" data-a="' + a.id + '" aria-label="Estado de ' + esc(a.nome) + ' em ' + esc(d.dist) + '">' + opts([['','Não vai'],['inscrito','Inscrito'],['interessado','Interessado']], st) + '</select></div>';
     }).join('');
     return '<div class="panel form"><div class="row"><h2>' + esc(d.dist) + '</h2></div>' +
-      '<div class="grid3"><div><label>Mínimo coletiva</label><input class="inp" type="number" min="1" data-min="' + d._id + '" value="' + d.min + '"></div>' +
-      '<div><label>Lugar coletiva</label><input class="inp" type="number" min="1" data-cl="' + d._id + '" value="' + ((d.coletiva || {}).lugar || '') + '"></div>' +
+      '<div class="grid3"><div><label>Mínimo para a classificação coletiva</label><input class="inp" type="number" min="1" data-min="' + d._id + '" value="' + d.min + '"></div>' +
+      '<div><label>Lugar na classificação coletiva</label><input class="inp" type="number" min="1" data-cl="' + d._id + '" value="' + ((d.coletiva || {}).lugar || '') + '"></div>' +
       '<div><label>Total equipas</label><input class="inp" type="number" min="1" data-ct="' + d._id + '" value="' + ((d.coletiva || {}).total || '') + '"></div></div>' +
       '<div style="max-height:300px;overflow:auto">' + rows + '</div></div>';
   }).join('');
