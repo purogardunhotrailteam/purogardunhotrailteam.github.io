@@ -24,7 +24,7 @@ function resOf(pid){ return DB.resultados.filter(function(r){ return r.prova ===
 
 /* coletiva por distância de uma prova futura */
 function distStatus(d){
-  var n = d.inscritos.length, falta = n > 0 ? Math.max(d.min - n, 0) : 0;
+  var n = d.inscritos.length, falta = Math.max(d.min - n, 0);
   return { n: n, i: d.interessados.length, falta: falta, ok: n > 0 && falta === 0, alerta: falta > 0, vazio: n === 0 };
 }
 function colTxt(c){ return c ? c.lugar + '.º de ' + c.total + ' equipas' : ''; }
