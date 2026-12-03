@@ -181,7 +181,6 @@ function pgPessoal(){
   var season = '<div class="season"><div class="stop"><span><span class="sl">Época</span><span class="sv">'+esc(DB.epoca)+'</span></span>' + (me ? '<button type="button" class="lic-btn" id="licbtn" aria-expanded="false" aria-controls="licpanel">Licenças</button>' : '') + '</div><img src="assets/serra.png" alt="" aria-hidden="true"></div>' + (me ? '<div class="licpanel" id="licpanel" hidden><div class="licchips" id="licchips"></div><form class="form" id="licf"><label for="lfpa">Nº FPA</label><input id="lfpa" inputmode="numeric" autocomplete="off"><label for="latrp">Nº ATRP</label><input id="latrp" inputmode="numeric" autocomplete="off"><button class="btn" type="submit">Guardar</button><div id="licm"></div></form></div>' : '');
   var out = ola + season + cardAlertas();
   if (!me) return out + '<div class="panel"><h2>Quem és tu na equipa?</h2><p class="mute" style="margin:6px 0 12px">Liga a tua conta ao teu nome para veres os teus resultados.</p><form class="form" id="lf2"><label for="ls">O meu nome</label><select id="ls" required><option value="">A carregar…</option></select>' + formDados('l') + '<button class="btn" type="submit">Ligar</button><div id="lm2"></div></form></div>';
-  out += '<section id="provas-sec" aria-label="Provas do calendário">' + secProvas() + '</section>';
   var rs = DB.resultados.filter(function(r){ return r.atleta === me.id; }).sort(function(x,y){ return prova(x.prova).data < prova(y.prova).data ? -1 : 1; });
   if (!rs.length) return out + '<div class="panel empty"><b>Ainda sem resultados nesta época</b><span class="mute">Quando as provas forem importadas, aparecem aqui.</span></div>';
   var best = rs.slice().sort(function(a,b){ return pct(b.geral) - pct(a.geral) || a.geral[0] - b.geral[0]; })[0], bp = prova(best.prova);
@@ -212,8 +211,8 @@ function secProvas(){
     '<label for="npx">Distâncias (separadas por vírgula)</label><input id="npx" required placeholder="10 km, 21 km" autocomplete="off">' +
     '<label class="chk"><input type="checkbox" id="npe" checked> Tenho interesse nesta prova</label>' +
     '<div class="row2"><button class="btn" type="submit">Acrescentar ao calendário</button><button class="btn ghost" type="button" id="npc">Cancelar</button></div><div id="npm"></div></form>';
-  return '<div class="row"><h2 class="sec">Falta uma prova no calendário?</h2><button type="button" class="lic-btn" id="npb" aria-expanded="false" aria-controls="npf">+ Nova prova</button></div>' + form +
-    '<p class="note">O interesse nas provas marca-se no Calendário.</p>';
+  return '<div class="row"><span class="mute" style="font-size:14px">Falta uma prova?</span><button type="button" class="lic-btn" id="npb" aria-expanded="false" aria-controls="npf">+ Nova prova</button></div>' + form +
+    '';
 }
 function wireProvas(){
   var sec = document.getElementById('provas-sec'), sb = sbClient(); if (!sec) return;
@@ -373,7 +372,8 @@ function pgCalendario(){
       return '<a href="#/prova/'+p.id+'"><span class="mute" style="font-size:13px">'+dm.d+' '+dm.m+' · '+esc(p.tipo)+'</span><b style="font-size:18px">'+esc(p.nome)+'</b><span class="mute" style="font-size:14px">'+esc(p.local)+'</span><span class="col">'+esc(pastSummary(p))+'</span></a>';
     }).join('') + '</div>';
   }
-  return '<div class="row"><h1>Calendário</h1>'+seg+'</div>' + body;
+  var nova = ME.atleta && state.calTab === 'prox' ? '<section id="provas-sec" aria-label="Nova prova">' + secProvas() + '</section>' : '';
+  return '<div class="row"><h1>Calendário</h1>'+seg+'</div>' + nova + body;
 }
 
 function pgProva(id){
@@ -461,7 +461,8 @@ function route(){
   if (page === 'palavra-passe') wirePalavraPasse();
   if (page === 'meus-dados' && ME.atleta) wireMeusDados();
   if (page === 'pessoal' && !ME.atleta) wireLigar();
-  if (page === 'pessoal' && ME.atleta) { wireLicencas(); wireProvas(); wireFoto(); }
+  if (page === 'pessoal' && ME.atleta) { wireLicencas(); wireFoto(); }
+  if (page === 'calendario' && ME.atleta) wireProvas();
   if (page === 'equipa') { var tls = document.getElementById('tls'), nx = tls && tls.querySelector('.tl.next'); if (nx) tls.scrollLeft = Math.max(0, nx.offsetLeft - tls.offsetLeft - 16); }
   document.querySelectorAll('#dock a').forEach(function(a){ if (a.dataset.nav === nav) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   var t = { pessoal:'Pessoal', equipa:'Equipa', atletas:'Atletas', atleta:'Atleta', calendario:'Calendário', prova:'Prova', 'palavra-passe':'Palavra-passe' }[page];
