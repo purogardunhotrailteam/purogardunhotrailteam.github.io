@@ -205,17 +205,6 @@ function fotoBloco(){
     '<input type="file" id="pfile" accept="image/*" hidden></label>' + (me.foto ? '<button type="button" class="plink" id="pdel">Remover foto</button>' : '') + '<span id="pmsg" class="plink" role="status"></span>';
 }
 function secProvas(){
-  var fut = DB.provas.filter(function(p){ return !isPast(p); }), lim = state.provasAll ? fut.length : 4, id = ME.atleta.id;
-  var cards = fut.slice(0, lim).map(function(p){
-    var dm = dmy(p.data);
-    var chips = p.distancias.map(function(d){
-      if (d.inscritos.indexOf(id) >= 0) return '<span class="dc ins">'+esc(d.dist)+' · Inscrito</span>';
-      var j = d.interessados.indexOf(id) >= 0;
-      return '<button type="button" class="dc'+(j?' sel':'')+'" data-int="'+d._id+'" aria-pressed="'+j+'">'+(j?'✓ ':'')+esc(d.dist)+'</button>';
-    }).join('');
-    return '<div class="pv"><a class="pvd" href="#/prova/'+p.id+'"><b>'+dm.d+'</b><span>'+dm.m+'</span></a><div class="pvb"><a class="pvn" href="#/prova/'+p.id+'">'+esc(p.nome)+'</a><span class="mute pvl">'+esc(p.local)+'</span><span class="dcs">'+chips+'</span></div></div>';
-  }).join('');
-  var mais = fut.length > 4 ? '<button type="button" class="btn ghost small" id="pvmais">'+(state.provasAll ? 'Ver menos' : 'Ver todas ('+fut.length+')')+'</button>' : '';
   var form = '<form class="form panel" id="npf" hidden><label for="npn">Nome da prova</label><input id="npn" required maxlength="120" autocomplete="off">' +
     '<label for="npd">Data</label><input id="npd" type="date" required min="'+new Date().toISOString().slice(0,10)+'">' +
     '<label for="npl">Local</label><input id="npl" maxlength="80" autocomplete="off">' +
@@ -223,9 +212,8 @@ function secProvas(){
     '<label for="npx">Distâncias (separadas por vírgula)</label><input id="npx" required placeholder="10 km, 21 km" autocomplete="off">' +
     '<label class="chk"><input type="checkbox" id="npe" checked> Tenho interesse nesta prova</label>' +
     '<div class="row2"><button class="btn" type="submit">Acrescentar ao calendário</button><button class="btn ghost" type="button" id="npc">Cancelar</button></div><div id="npm"></div></form>';
-  return '<div class="row"><h2 class="sec">Mostrar interesse</h2><button type="button" class="lic-btn" id="npb" aria-expanded="false" aria-controls="npf">+ Nova prova</button></div>' + form +
-    (cards ? '<div class="pvs">'+cards+'</div>' : '<div class="panel empty"><b>Sem provas futuras no calendário</b><span class="mute">Acrescenta a primeira em “Nova prova”.</span></div>') +
-    '<p class="note">Toca numa distância para mostrar interesse; toca outra vez para retirar. A classificação coletiva só conta os inscritos.</p>' + mais;
+  return '<div class="row"><h2 class="sec">Falta uma prova no calendário?</h2><button type="button" class="lic-btn" id="npb" aria-expanded="false" aria-controls="npf">+ Nova prova</button></div>' + form +
+    '<p class="note">O interesse nas provas marca-se no Calendário.</p>';
 }
 function wireProvas(){
   var sec = document.getElementById('provas-sec'), sb = sbClient(); if (!sec) return;
@@ -233,15 +221,6 @@ function wireProvas(){
   function abrirForm(on){ var f = document.getElementById('npf'), b = document.getElementById('npb'); f.hidden = !on; b.setAttribute('aria-expanded', on); if (on) document.getElementById('npn').focus(); }
   sec.addEventListener('click', function(e){
     var t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.int) {
-      var did = +t.dataset.int, quer = t.getAttribute('aria-pressed') !== 'true', me = ME.atleta.id; t.disabled = true;
-      sb.rpc('pg_interesse', { d: did, quer: quer }).then(function(r){
-        if (r.error) { t.disabled = false; return window.alert('Não foi possível: ' + r.error.message); }
-        DB.provas.forEach(function(p){ p.distancias.forEach(function(d){ if (d._id === did) { d.interessados = d.interessados.filter(function(x){ return x !== me; }); if (quer) d.interessados.push(me); } }); });
-        redo();
-      });
-    }
-    if (t.id === 'pvmais') { state.provasAll = !state.provasAll; redo(); }
     if (t.id === 'npb') abrirForm(document.getElementById('npf').hidden);
     if (t.id === 'npc') abrirForm(false);
   });
@@ -375,12 +354,17 @@ function pgCalendario(){
   if (state.calTab === 'prox') {
     body = '<div class="cal">' + fut.slice(state.calPage*per, state.calPage*per+per).map(function(p){
       var dm = dmy(p.data);
+      var eu = ME.atleta ? ME.atleta.id : null;
       var lines = p.distancias.map(function(d){
-        var s = distStatus(d);
+        var s = distStatus(d), bt = '';
+        if (eu) {
+          if (d.inscritos.indexOf(eu) >= 0) bt = '<span class="dc ins">Inscrito</span>';
+          else { var j = d.interessados.indexOf(eu) >= 0; bt = '<button type="button" class="dc'+(j?' sel':'')+'" data-int="'+d._id+'" aria-pressed="'+j+'">'+(j?'✓ Tenho interesse':'Tenho interesse')+'</button>'; }
+        }
         return '<span class="dl"><b>'+esc(d.dist)+'</b><span>'+plural(s.n,'inscrito','inscritos')+(s.i?' + '+plural(s.i,'interessado','interessados'):'')+'</span>' +
-          (s.ok ? '<span>Classificação coletiva garantida</span>' : '') + (s.alerta ? '<span class="badge">'+(s.falta>1?'Faltam ':'Falta ')+s.falta+' para a classificação coletiva</span>' : '') + '</span>';
+          (s.ok ? '<span>Classificação coletiva garantida</span>' : '') + (s.alerta ? '<span class="badge">'+(s.falta>1?'Faltam ':'Falta ')+s.falta+' para a classificação coletiva</span>' : '') + bt + '</span>';
       }).join('');
-      return '<a class="ev" href="#/prova/'+p.id+'"><span class="date"><b>'+dm.d+'</b><span>'+dm.m+'</span></span><span><span class="n">'+esc(p.nome)+'</span><br><span class="s">'+esc(p.local)+' · '+esc(p.tipo)+'</span>'+lines+'</span></a>';
+      return '<div class="ev"><a class="date" href="#/prova/'+p.id+'"><b>'+dm.d+'</b><span>'+dm.m+'</span></a><span><a class="n" href="#/prova/'+p.id+'">'+esc(p.nome)+'</a><br><span class="s">'+esc(p.local)+' · '+esc(p.tipo)+'</span>'+lines+'</span></div>';
     }).join('') + '</div>' +
     '<div class="row"><span class="note">Classificação coletiva: mínimo de 3 atletas por distância, salvo indicação da prova.</span><span class="pager"><button class="btn ghost small" data-pg="-1"'+(state.calPage===0?' disabled':'')+'>Anterior</button>Página '+(state.calPage+1)+' de '+np+'<button class="btn ghost small" data-pg="1"'+(state.calPage>=np-1?' disabled':'')+'>Seguinte</button></span></div>';
   } else {
@@ -487,6 +471,15 @@ function route(){
 }
 main.addEventListener('click', function(e){
   var b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.int && ME && ME.atleta) {
+    var did = +b.dataset.int, quer = b.getAttribute('aria-pressed') !== 'true', me = ME.atleta.id; b.disabled = true;
+    sbClient().rpc('pg_interesse', { d: did, quer: quer }).then(function(r){
+      if (r.error) { b.disabled = false; return window.alert('Não foi possível: ' + r.error.message + '. Confirma que correste o ficheiro 03 no Supabase.'); }
+      DB.provas.forEach(function(p){ p.distancias.forEach(function(d){ if (d._id === did) { d.interessados = d.interessados.filter(function(x){ return x !== me; }); if (quer) d.interessados.push(me); } }); });
+      var y = window.scrollY; route(); window.scrollTo(0, y);
+    });
+    return;
+  }
   if (b.dataset.tab) { state.calTab = b.dataset.tab; state.calPage = 0; route(); }
   if (b.dataset.pg) { state.calPage += +b.dataset.pg; route(); }
   if (b.dataset.auth) { pgEntrar(b.dataset.auth); }

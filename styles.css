@@ -409,3 +409,7 @@ span.plink{text-decoration:none;cursor:default;min-height:0;padding:0}
 .form .chk input{width:22px;height:22px;min-height:0;padding:0}
 .row2{display:flex;gap:10px;flex-wrap:wrap}
 #provas-sec{margin-top:18px}
+
+.ev .date{text-decoration:none;color:inherit}
+.ev .n{text-decoration:none;color:var(--ink)}
+.ev .dl .dc{min-height:40px;padding:0 14px;font-size:13px;margin-left:auto}
