@@ -140,20 +140,69 @@ function pgImportar(){
     return out;
   }
   function loadOcr(){ return window.Tesseract ? Promise.resolve() : new Promise(function(ok, ko){ var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; sc.onload = ok; sc.onerror = function(){ ko(new Error('Não foi possível carregar o leitor de imagens. Verifica a ligação à internet.')); }; document.head.appendChild(sc); }); }
+function cardParse(texts){
+  var T = texts.map(function(t){ return String(t || '').replace(/(\d)\s*:\s*(\d)/g, '$1:$2').replace(/\b(\d)\s+(\d{2}):(\d{2})\b/g, '$1:$2:$3'); });
+  var all = T.join('\n');
+  var tempo = '', main = '';
+  for (var i = 0; i < T.length && !tempo; i++) {
+    var m = /(?:^|[^\d:])(\d{1,2}):(\d{2}):(\d{2})/.exec(T[i]);
+    if (m && +m[1] < 10) { tempo = m[1] + ':' + m[2] + ':' + m[3]; main = m[0]; }
+  }
+  if (!tempo) { var m2 = /(\d{1,2}):(\d{2}):(\d{2})/.exec(all); if (m2) { var h = +m2[1]; if (h >= 10 && h % 11 === 0) h = h / 11; tempo = h + ':' + m2[2] + ':' + m2[3]; main = m2[0]; } }
+  var rest = all.replace(/\d{1,2}:\d{2}:\d{2}/g, ' ');
+  var pm = null, re = /(?:^|[^\d:])(\d{1,2}):(\d{2})(?![\d:])/g, x;
+  while ((x = re.exec(rest))) { if (+x[1] >= 2 && +x[1] <= 20) { pm = x; break; } }
+  var ritmo = pm ? pm[1] + "'" + pm[2] + '"' : '';
+  var lug = null;
+  for (var k = 0; k < T.length && !lug; k++) {
+    var r = /(\d{1,4})\s*[º°]\s+(\d{1,4})\s*[º°]\s+(\d{1,4})/.exec(T[k]);
+    if (r) lug = [+r[1], +r[2], +r[3]];
+  }
+  if (!lug) for (var k2 = 0; k2 < T.length && !lug; k2++) {
+    var ix = T[k2].search(/RESULTADOS/i); if (ix < 0) continue;
+    var nums = []; T[k2].slice(ix).split(/\r?\n/).forEach(function(l){ var q = /^\s*(\d{1,4})\s*[º°]?\s*$/.exec(l); if (q) nums.push(+q[1]); });
+    if (nums.length >= 3) lug = nums.slice(0, 3);
+  }
+  var em = /\/\s*([MFmf])\s?(\d{2})\s*(?:\/|\n|$)/.exec(all) || /\b([MF])\s?(\d{2})\b/.exec(all);
+  return { tempo: tempo, ritmo: ritmo, lug: lug, escn: em ? (em[1] + em[2]).toUpperCase() : '' };
+}
+
+  function acharAtleta(text){
+    var hay = ' ' + norm(text) + ' ';
+    return DB.atletas.find(function(a){ var w = norm(a.nome).split(' '); return !a.menor && w.length > 1 && w[0].length > 2 && w[w.length-1].length > 2 && hay.indexOf(' ' + w[0] + ' ') >= 0 && hay.indexOf(' ' + w[w.length-1] + ' ') >= 0; });
+  }
   document.getElementById('iocr').addEventListener('click', function(){
     var om = document.getElementById('iom'), btn = this;
     if (!imgs.length) return msg(om, 'Escolhe ou cola primeiro um screenshot.');
     btn.disabled = true; msg(om, 'A ler… na primeira vez demora um pouco mais.', true);
-    var all = [], raw = '';
-    loadOcr().then(function(){
-      return imgs.reduce(function(p, f, i){ return p.then(function(){ msg(om, 'A ler imagem ' + (i + 1) + ' de ' + imgs.length + '…', true); return Tesseract.recognize(f, 'por', { tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' }).then(function(r){ raw += '\n--- imagem ' + (i + 1) + ' ---\n' + r.data.text; all = all.concat(ocrLines(r.data.text)); }); }); }, Promise.resolve());
-    }).then(function(){
+    var all = [], raw = '', worker = null, cartoes = 0;
+    function psm(n){ return worker.setParameters({ tessedit_pageseg_mode: String(n), preserve_interword_spaces: '1' }); }
+    loadOcr().then(function(){ return Tesseract.createWorker('por'); }).then(function(w){
+      worker = w;
+      return imgs.reduce(function(p, f, i){ return p.then(function(){
+        msg(om, 'A ler imagem ' + (i + 1) + ' de ' + imgs.length + '…', true);
+        return psm(3).then(function(){ return worker.recognize(f); }).then(function(r3){
+          var t3 = r3.data.text; raw += '\n--- imagem ' + (i + 1) + ' (leitura 1) ---\n' + t3;
+          if (!/FINISHER|RESULTADOS|MASCULINOS|FEMININOS/i.test(t3)) { all = all.concat(ocrLines(t3)); return; }
+          return psm(11).then(function(){ return worker.recognize(f); }).then(function(r11){
+            var t11 = r11.data.text; raw += '\n--- imagem ' + (i + 1) + ' (leitura 2) ---\n' + t11;
+            var at = acharAtleta(t3 + '\n' + t11), c = cardParse([t3, t11]);
+            if (!at) return;
+            cartoes++;
+            var tg = document.getElementById('itot').value;
+            all.push([at.nome, c.tempo, c.ritmo, c.lug ? c.lug[0] + (tg ? '/' + tg : '') : '', c.lug ? String(c.lug[1]) : '', c.lug ? String(c.lug[2]) : '', c.escn].join('; '));
+            var km = /(\d{1,3})\s*KM/i.exec(t3 + ' ' + t11), sel = document.getElementById('id');
+            if (km && sel) Array.prototype.forEach.call(sel.options, function(o){ if (new RegExp('(^|\\D)' + km[1] + '\\s*(k|km)\\b', 'i').test(o.text)) sel.value = o.value; });
+          });
+        });
+      }); }, Promise.resolve());
+    }).then(function(){ return worker && worker.terminate(); }).then(function(){
       var tm = '';
       if (ocrTeams.lugar) { document.getElementById('cl').value = ocrTeams.lugar; if (ocrTeams.max >= ocrTeams.lugar) document.getElementById('ct').value = ocrTeams.max; tm = ' Classificação coletiva: ' + ocrTeams.lugar + '.º de ' + (ocrTeams.max >= ocrTeams.lugar ? ocrTeams.max : '?') + ' (confirma).'; }
       ocrTeams = { lugar: 0, max: 0 };
       var ta = document.getElementById('it'); ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + all.join('\n');
-      imgs = []; document.getElementById('iimg').value = ''; window.__ocrRaw = raw;
-      msg(om, (all.length ? 'Encontrei ' + all.length + ' atleta(s) da equipa. Confirma os números no texto e completa género e escalão.' : 'Não encontrei nomes de atletas da equipa.') + tm, !!(all.length || tm));
+      imgs = []; document.getElementById('iimg').value = '';
+      msg(om, (all.length ? 'Li ' + all.length + ' atleta(s) da equipa' + (cartoes ? ' (cartões de finisher: ' + cartoes + ')' : '') + '. Confirma os números abaixo e preenche os totais.' : 'Não encontrei nomes de atletas da equipa.') + tm, !!(all.length || tm));
       var old = document.getElementById('ocrraw'); if (old) old.remove();
       om.insertAdjacentHTML('afterend', '<details id="ocrraw" class="note"><summary>Ver o texto que foi lido</summary><pre style="white-space:pre-wrap;font-size:12px">' + esc(raw) + '</pre></details>');
     }).catch(function(err){ msg(om, err.message || String(err)); }).then(function(){ btn.disabled = false; });
