@@ -228,14 +228,14 @@ function pgEquipa(){
   var gold = best ? '<a class="gold" href="#/prova/'+best.p.id+'"><span class="gl">Melhor da época · classificação coletiva</span><span class="gv">'+best.d.coletiva.lugar+'.º <small>de '+best.d.coletiva.total+' equipas</small></span><span class="gs">'+esc(best.p.nome)+' · '+esc(best.d.dist)+'</span></a>' : '';
   function fimSemana(d){ var t = new Date(d + 'T12:00:00Z'), w = t.getUTCDay(); if (w === 0) t = new Date(t.getTime() - 86400000); return (w === 6 || w === 0) ? t.toISOString().slice(0,10) : d; }
   var chave = fut.length ? fimSemana(fut[0].data) : '';
-  var tl = past.slice(-2).concat(fut.slice(0,8)).map(function(p){
-    var dm = dmy(p.data), pastP = isPast(p), prox = !pastP && fimSemana(p.data) === chave;
-    var cab = '<a class="tl'+(pastP?' past':'')+(prox?' next':'')+'" href="#/prova/'+p.id+'"'+(prox?' aria-label="Próxima prova: '+esc(p.nome)+'"':'')+'><span class="d">'+dm.d+' '+dm.m+'</span><span class="n">'+esc(p.nome)+'</span>' + (pastP ? '<span class="s">'+esc(p.distancias.map(function(d){return d.dist;}).join(' · '))+'</span>' : '') + '</a>';
-    var ds = pastP ? '' : p.distancias.map(function(d){
-      var falta = distStatus(d).alerta;
-      return '<a class="td'+(prox?' next':'')+'" href="#/prova/'+p.id+'"><span class="dn">'+esc(d.dist)+'</span><span class="tag '+(falta?'no':'ok')+'">Equipa '+(falta?'❌':'✅')+'</span></a>';
-    }).join('');
-    return '<div class="tcol'+(prox?' next':'')+'">' + cab + ds + '</div>';
+  var cards = [];
+  past.slice(-2).forEach(function(p){ cards.push({ p: p, d: null, pastP: true, prox: false }); });
+  fut.slice(0,8).forEach(function(p){ var prox = fimSemana(p.data) === chave; p.distancias.forEach(function(d){ cards.push({ p: p, d: d, pastP: false, prox: prox }); }); });
+  var tl = cards.map(function(c){
+    var p = c.p, dm = dmy(p.data), falta = c.d ? distStatus(c.d).alerta : false;
+    return '<a class="tl'+(c.pastP?' past':'')+(c.prox?' next':'')+'" href="#/prova/'+p.id+'"'+(c.prox?' aria-label="Próxima prova: '+esc(p.nome)+'"':'')+'><span class="d">'+dm.d+' '+dm.m+'</span><span class="n">'+esc(p.nome)+'</span>' +
+      '<span class="s">'+esc(c.d ? c.d.dist : p.distancias.map(function(x){return x.dist;}).join(' · '))+'</span>' +
+      (c.d ? '<span class="tag '+(falta?'no':'ok')+'">Equipa '+(falta?'❌':'✅')+'</span>' : '') + '</a>';
   }).join('');
   var res = DB.resultados, feitas = past.filter(function(p){ return resOf(p.id).length; }).length;
   var podE = res.filter(function(r){ return r.escalao[0] <= 3; }).length, podG = res.filter(function(r){ return r.geral[0] <= 3; }).length;

@@ -370,3 +370,15 @@ html{scroll-padding-bottom:110px}
 .tag{align-self:flex-start;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
 .tag.ok{background:#DDF3E4;color:#1F6B3A}
 .tag.no{background:#FBE0DE;color:#A12A22}
+
+/* timeline v4: um cartão por distância, etiqueta dentro do cartão, próxima prova mais alta */
+.tlscroll{align-items:flex-end;gap:10px}
+.tlscroll .tl{flex:0 0 158px;height:140px;min-height:0;display:flex;flex-direction:column;gap:2px;padding:12px;box-sizing:border-box;border-top:4px solid var(--orange)}
+.tlscroll .tl.past{height:120px;border-top-color:#C9C9C6;opacity:.75}
+.tlscroll .tl .s{margin-top:auto;color:var(--ink);font-size:13px;font-weight:600}
+.tlscroll .tl.past .s{color:var(--mute);font-weight:500}
+.tlscroll .tl .tag{margin-top:6px}
+.tlscroll .tl.next{flex-basis:176px;height:210px;background:#FDE3CC;border-top:5px solid var(--orange);padding:16px 14px}
+.tlscroll .tl.next .d{color:#8A4310;font-size:13px}
+.tlscroll .tl.next .n{color:var(--ink);font-size:17px}
+.tlscroll .tl.next .s{color:var(--ink)}
