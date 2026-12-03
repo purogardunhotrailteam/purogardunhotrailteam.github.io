@@ -129,9 +129,12 @@ function pgImportar(){
       var hay = ' ' + n + ' ';
       var at = DB.atletas.find(function(a){ var w = norm(a.nome).split(' '); return !a.menor && w.length > 1 && w[0].length > 2 && w[w.length-1].length > 2 && hay.indexOf(' ' + w[0] + ' ') >= 0 && hay.indexOf(' ' + w[w.length-1] + ' ') >= 0; });
       if (!at) return;
-      var t = /\b(\d{1,2}:\d{2}(?::\d{2})?)\b/.exec(l.replace(/[.,]\d+(?=\s|$)/g, ''));
-      var r = /\b(\d{1,2})\s*['’′:]\s*(\d{2})\s*["”″]?(?:\/km)?/.exec(l.replace(t ? t[1] : '', ''));
-      var lug = /^\W*(\d{1,4})\b/.exec(l);
+      var l2 = l.replace(/(\d)\s*[:;]\s*(\d)/g, '$1:$2').replace(/(\d)\s*h\s*(\d{2})\s*(?:m|')\s*(\d{2})/gi, '$1:$2:$3').replace(/(?<=\d)[Oo](?=\d)/g, '0').replace(/(?<=\d)[lI|](?=\d)/g, '1');
+      var ts = l2.match(/\b\d{1,2}:\d{2}:\d{2}\b/) || l2.match(/\b\d{1,2}:\d{2}\b(?!\s*["”″]|\s*\/\s*km)/);
+      var t = ts ? [ts[0], ts[0]] : null;
+      var r = /\b(\d{1,2})\s*['’′]\s*(\d{2})\s*["”″]?(?:\/km)?/.exec(l2.replace(t ? t[1] : '', ''));
+      var semTempos = l2.replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ').replace(/\b\d{1,2}\s*['’′]\s*\d{2}\s*["”″]?/g, ' ');
+      var lug = /^\W*(\d{1,4})\b/.exec(l) || /(?:^|\s)(\d{1,4})(?=\s|$)/.exec(semTempos);
       out.push([at.nome, t ? t[1] : '', r ? r[1] + "'" + r[2] + '"' : '', lug ? lug[1] + (tot ? '/' + tot : '') : '', '', '', ''].join('; '));
     });
     return out;
@@ -141,16 +144,18 @@ function pgImportar(){
     var om = document.getElementById('iom'), btn = this;
     if (!imgs.length) return msg(om, 'Escolhe ou cola primeiro um screenshot.');
     btn.disabled = true; msg(om, 'A ler… na primeira vez demora um pouco mais.', true);
-    var all = [];
+    var all = [], raw = '';
     loadOcr().then(function(){
-      return imgs.reduce(function(p, f, i){ return p.then(function(){ msg(om, 'A ler imagem ' + (i + 1) + ' de ' + imgs.length + '…', true); return Tesseract.recognize(f, 'por').then(function(r){ all = all.concat(ocrLines(r.data.text)); }); }); }, Promise.resolve());
+      return imgs.reduce(function(p, f, i){ return p.then(function(){ msg(om, 'A ler imagem ' + (i + 1) + ' de ' + imgs.length + '…', true); return Tesseract.recognize(f, 'por', { tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' }).then(function(r){ raw += '\n--- imagem ' + (i + 1) + ' ---\n' + r.data.text; all = all.concat(ocrLines(r.data.text)); }); }); }, Promise.resolve());
     }).then(function(){
       var tm = '';
       if (ocrTeams.lugar) { document.getElementById('cl').value = ocrTeams.lugar; if (ocrTeams.max >= ocrTeams.lugar) document.getElementById('ct').value = ocrTeams.max; tm = ' Classificação coletiva: ' + ocrTeams.lugar + '.º de ' + (ocrTeams.max >= ocrTeams.lugar ? ocrTeams.max : '?') + ' (confirma).'; }
       ocrTeams = { lugar: 0, max: 0 };
       var ta = document.getElementById('it'); ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + all.join('\n');
-      imgs = []; document.getElementById('iimg').value = '';
+      imgs = []; document.getElementById('iimg').value = ''; window.__ocrRaw = raw;
       msg(om, (all.length ? 'Encontrei ' + all.length + ' atleta(s) da equipa. Confirma os números no texto e completa género e escalão.' : 'Não encontrei nomes de atletas da equipa.') + tm, !!(all.length || tm));
+      var old = document.getElementById('ocrraw'); if (old) old.remove();
+      om.insertAdjacentHTML('afterend', '<details id="ocrraw" class="note"><summary>Ver o texto que foi lido</summary><pre style="white-space:pre-wrap;font-size:12px">' + esc(raw) + '</pre></details>');
     }).catch(function(err){ msg(om, err.message || String(err)); }).then(function(){ btn.disabled = false; });
   });
   var parsed = [];
