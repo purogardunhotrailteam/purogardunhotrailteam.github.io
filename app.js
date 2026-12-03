@@ -230,7 +230,12 @@ function pgEquipa(){
   var chave = fut.length ? fimSemana(fut[0].data) : '';
   var tl = past.slice(-2).concat(fut.slice(0,8)).map(function(p){
     var dm = dmy(p.data), pastP = isPast(p), prox = !pastP && fimSemana(p.data) === chave;
-    return '<a class="tl'+(pastP?' past':'')+(prox?' next':'')+'" href="#/prova/'+p.id+'"'+(prox?' aria-label="Próxima prova: '+esc(p.nome)+'"':'')+'><span class="d">'+dm.d+' '+dm.m+'</span><span class="n">'+esc(p.nome)+'</span><span class="s">'+esc(p.distancias.map(function(d){return d.dist;}).join(' · '))+'</span></a>';
+    var cab = '<a class="tl'+(pastP?' past':'')+(prox?' next':'')+'" href="#/prova/'+p.id+'"'+(prox?' aria-label="Próxima prova: '+esc(p.nome)+'"':'')+'><span class="d">'+dm.d+' '+dm.m+'</span><span class="n">'+esc(p.nome)+'</span>' + (pastP ? '<span class="s">'+esc(p.distancias.map(function(d){return d.dist;}).join(' · '))+'</span>' : '') + '</a>';
+    var ds = pastP ? '' : p.distancias.map(function(d){
+      var falta = distStatus(d).alerta;
+      return '<a class="td'+(prox?' next':'')+'" href="#/prova/'+p.id+'"><span class="dn">'+esc(d.dist)+'</span><span class="tag '+(falta?'no':'ok')+'">Equipa '+(falta?'❌':'✅')+'</span></a>';
+    }).join('');
+    return '<div class="tcol'+(prox?' next':'')+'">' + cab + ds + '</div>';
   }).join('');
   var res = DB.resultados, feitas = past.filter(function(p){ return resOf(p.id).length; }).length;
   var podE = res.filter(function(r){ return r.escalao[0] <= 3; }).length, podG = res.filter(function(r){ return r.geral[0] <= 3; }).length;

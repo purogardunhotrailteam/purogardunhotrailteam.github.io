@@ -355,3 +355,18 @@ html{scroll-padding-bottom:110px}
 .dock.adm{justify-content:stretch;gap:2px}
 .dock.adm a{flex:1 1 0;min-width:0;padding:0 4px;font-size:12px}
 @media(min-width:721px){.tlscroll{margin:0;padding-left:0;padding-right:0}}
+
+/* timeline v3: coluna por prova (cartão + um cartão por distância com etiqueta Equipa) */
+.tlscroll{align-items:flex-start;gap:10px}
+.tcol{flex:0 0 152px;display:flex;flex-direction:column;gap:6px}
+.tcol .tl{flex:none;width:100%;min-height:84px;box-sizing:border-box}
+.tcol.next{flex-basis:176px}
+.tcol.next .tl,.tlscroll .tl.next{background:#FDE3CC;color:var(--ink);border-top:5px solid var(--orange);min-height:150px;padding:16px 14px}
+.tlscroll .tl.next .d{color:#8A4310;font-size:13px}
+.tlscroll .tl.next .n{color:var(--ink);font-size:17px}
+.td{display:flex;flex-direction:column;gap:6px;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:9px 12px;text-decoration:none;color:var(--ink)}
+.td.next{border-color:#F2C9A5}
+.td .dn{font-size:13px;font-weight:600;line-height:1.2}
+.tag{align-self:flex-start;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.tag.ok{background:#DDF3E4;color:#1F6B3A}
+.tag.no{background:#FBE0DE;color:#A12A22}
