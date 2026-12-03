@@ -226,17 +226,18 @@ function pgEquipa(){
   var cols = []; past.forEach(function(p){ p.distancias.forEach(function(d){ if (d.coletiva) cols.push({p:p,d:d}); }); });
   var best = cols.slice().sort(function(a,b){ return a.d.coletiva.lugar / a.d.coletiva.total - b.d.coletiva.lugar / b.d.coletiva.total; })[0];
   var gold = best ? '<a class="gold" href="#/prova/'+best.p.id+'"><span class="gl">Melhor da época · classificação coletiva</span><span class="gv">'+best.d.coletiva.lugar+'.º <small>de '+best.d.coletiva.total+' equipas</small></span><span class="gs">'+esc(best.p.nome)+' · '+esc(best.d.dist)+'</span></a>' : '';
-  var tl = past.slice(-3).concat(fut.slice(0,7)).map(function(p){
-    var dm = dmy(p.data), pastP = isPast(p);
-    return '<a class="tl'+(pastP?' past':'')+'" href="#/prova/'+p.id+'"><span class="d">'+dm.d+' '+dm.m+'</span><span class="n">'+esc(p.nome)+'</span><span class="s">'+esc(p.distancias.map(function(d){return d.dist;}).join(' · '))+'</span>' +
-      '<span class="end">' + (pastP ? '<b>'+esc(pastSummary(p))+'</b>' : distLines(p)) + '</span></a>';
+  function fimSemana(d){ var t = new Date(d + 'T12:00:00Z'), w = t.getUTCDay(); if (w === 0) t = new Date(t.getTime() - 86400000); return (w === 6 || w === 0) ? t.toISOString().slice(0,10) : d; }
+  var chave = fut.length ? fimSemana(fut[0].data) : '';
+  var tl = past.slice(-2).concat(fut.slice(0,8)).map(function(p){
+    var dm = dmy(p.data), pastP = isPast(p), prox = !pastP && fimSemana(p.data) === chave;
+    return '<a class="tl'+(pastP?' past':'')+(prox?' next':'')+'" href="#/prova/'+p.id+'"'+(prox?' aria-label="Próxima prova: '+esc(p.nome)+'"':'')+'><span class="d">'+dm.d+' '+dm.m+'</span><span class="n">'+esc(p.nome)+'</span><span class="s">'+esc(p.distancias.map(function(d){return d.dist;}).join(' · '))+'</span></a>';
   }).join('');
   var res = DB.resultados, feitas = past.filter(function(p){ return resOf(p.id).length; }).length;
   var podE = res.filter(function(r){ return r.escalao[0] <= 3; }).length, podG = res.filter(function(r){ return r.geral[0] <= 3; }).length;
   var stats = [[DB.atletas.length,'atletas'],[res.length,'participações'],[feitas,'provas com resultados'],[podE,'pódios de escalão'],[podG,'pódios gerais']].map(function(x){ return '<div class="nm"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>'; }).join('');
   return '<div class="row"><h1>A equipa</h1></div>' + gold + cardAlertas() +
     '<section aria-label="Números"><h2 class="sec">Números da época</h2><div class="nums">'+stats+'</div></section>' +
-    '<section aria-label="Provas da equipa"><h2 class="sec">Provas, antes e depois de hoje</h2><div class="tlscroll">'+tl+'</div></section>';
+    '<section aria-label="Provas da equipa"><div class="tlscroll" id="tls">'+tl+'</div></section>';
 }
 
 function pgAtletas(){
@@ -384,6 +385,7 @@ function route(){
   if (page === 'meus-dados' && ME.atleta) wireMeusDados();
   if (page === 'pessoal' && !ME.atleta) wireLigar();
   if (page === 'pessoal' && ME.atleta) wireLicencas();
+  if (page === 'equipa') { var tls = document.getElementById('tls'), nx = tls && tls.querySelector('.tl.next'); if (nx) tls.scrollLeft = Math.max(0, nx.offsetLeft - tls.offsetLeft - 16); }
   document.querySelectorAll('#dock a').forEach(function(a){ if (a.dataset.nav === nav) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   var t = { pessoal:'Pessoal', equipa:'Equipa', atletas:'Atletas', atleta:'Atleta', calendario:'Calendário', prova:'Prova', 'palavra-passe':'Palavra-passe' }[page];
   document.title = (t ? t + ' · ' : '') + 'Puro Gardunho Trail Team';
