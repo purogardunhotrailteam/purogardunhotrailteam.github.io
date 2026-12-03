@@ -116,8 +116,10 @@ create policy "admin altera perfis" on perfis for update to authenticated using 
 revoke all on perfis from anon;
 
 -- 5) As contas que já existem (criadas por convite, antes do registo dos atletas) passam a administradores
+-- (só corre se ainda não existir nenhum administrador; assim, voltar a correr este ficheiro nunca promove atletas)
 insert into perfis (user_id, email, papel, estado)
 select id, email, 'admin', 'ativo' from auth.users
+where not exists (select 1 from perfis where papel = 'admin' and estado = 'ativo')
 on conflict (user_id) do update set papel = 'admin', estado = 'ativo';
 
 -- Confirma: deve aparecer só a tua conta e a do teu colega
