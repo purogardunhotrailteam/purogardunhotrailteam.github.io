@@ -3,7 +3,7 @@
 var DB = null;
 var MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 var main = document.getElementById('main');
-var state = { provasAll: false, calTab: 'prox', calPage: 0, alertOpen: false, menuOpen: false, alertMenu: false };
+var state = { dwin: null, provasAll: false, calTab: 'prox', calPage: 0, alertOpen: false, menuOpen: false, alertMenu: false };
 var ME = null, SESSION = null, ME_PERFIL = null;
 /* convite ou recuperação de palavra-passe vindos do email do Supabase */
 var AUTH_IN_URL = /access_token=|type=(invite|recovery)/.test(location.hash);
@@ -262,6 +262,52 @@ function wireFoto(){
   box.addEventListener('click', function(e){ if (e.target.id === 'pdel') guardar(''); });
 }
 
+/* ---------- janela da distância: interessado → inscrito → ausente ---------- */
+function estadoDe(d, id){ return d.inscritos.indexOf(id) >= 0 ? 'inscrito' : (d.ausentes||[]).indexOf(id) >= 0 ? 'ausente' : d.interessados.indexOf(id) >= 0 ? 'interessado' : ''; }
+function distById(did){ var r = null; DB.provas.forEach(function(p){ p.distancias.forEach(function(d){ if (d._id === did) r = { p: p, d: d }; }); }); return r; }
+function mudarEstado(did, novo, depois){
+  var me = ME.atleta.id;
+  sbClient().rpc('pg_estado', { d: did, novo: novo }).then(function(r){
+    if (r.error) { window.alert('Não foi possível: ' + r.error.message + '. Confirma que correste o ficheiro 04 no Supabase.'); return; }
+    var x = distById(did);
+    ['inscritos','interessados','ausentes'].forEach(function(k){ x.d[k] = (x.d[k] || []).filter(function(i){ return i !== me; }); });
+    if (novo !== 'nenhum') x.d[{ inscrito: 'inscritos', interessado: 'interessados', ausente: 'ausentes' }[novo]].push(me);
+    var y = window.scrollY; route(); window.scrollTo(0, y);
+    if (state.dwin) pintarDist();
+    if (depois) depois();
+  });
+}
+function abrirDist(did){
+  state.dwin = did;
+  var el = document.getElementById('dwin');
+  if (!el) { el = document.createElement('div'); el.id = 'dwin'; el.className = 'dwin'; document.body.appendChild(el);
+    el.addEventListener('click', function(e){
+      if (e.target === el || e.target.closest('[data-x]')) return fecharDist();
+      var b = e.target.closest('button[data-st]'); if (b) { b.disabled = true; mudarEstado(state.dwin, b.dataset.st); }
+    }); }
+  pintarDist(); el.hidden = false; var c = el.querySelector('[data-x]'); if (c) c.focus();
+}
+function fecharDist(){ state.dwin = null; var el = document.getElementById('dwin'); if (el) el.hidden = true; }
+function pintarDist(){
+  var el = document.getElementById('dwin'), x = distById(state.dwin); if (!el || !x) return;
+  var d = x.d, p = x.p, me = ME.atleta.id, s = distStatus(d), dm = dmy(p.data), est = estadoDe(d, me);
+  function lista(tit, ids, cls){
+    if (!ids.length) return '';
+    return '<div class="dgrp"><span class="dt">'+tit+'</span>'+ids.map(function(i){ var a = atleta(i); if (!a) return '';
+      return '<div class="drow2"><a href="#/atleta/'+a.id+'">'+esc(i === me ? 'Tu · ' + a.nome : a.nome)+'</a><span class="pill '+cls+'">'+tit.replace(/s$/, '')+'</span></div>'; }).join('')+'</div>';
+  }
+  var acoes = est === 'interessado' ? '<button type="button" class="btn" data-st="inscrito">Inscrito</button><button type="button" class="btn ghost" data-st="nenhum">Retirar interesse</button>'
+    : est === 'inscrito' ? '<button type="button" class="btn amar" data-st="ausente">Ausente</button><button type="button" class="btn ghost" data-st="nenhum">Remover inscrição</button>'
+    : est === 'ausente' ? '<button type="button" class="btn" data-st="inscrito">Voltar a inscrito</button><button type="button" class="btn ghost" data-st="nenhum">Remover inscrição</button>'
+    : '<button type="button" class="btn" data-st="interessado">Tenho interesse</button>';
+  var ajuda = est === 'inscrito' ? 'Ausente: estás inscrito mas avisas que não vais. Deixas de contar para a classificação coletiva e fica no teu registo.' : est === 'ausente' ? 'Deixaste de contar para a classificação coletiva. A ausência fica no teu registo.' : '';
+  el.innerHTML = '<div class="dsheet" role="dialog" aria-modal="true" aria-label="'+esc(d.dist)+' · '+esc(p.nome)+'"><div class="drow"><div><b class="dh">'+esc(d.dist)+'</b><span class="mute">'+esc(p.nome)+' · '+dm.d+' '+dm.m+'</span></div><button type="button" class="dx" data-x aria-label="Fechar">×</button></div>' +
+    '<p class="dst '+(s.ok?'ok':'no')+'">'+(s.ok ? 'Classificação coletiva garantida · '+plural(s.n,'inscrito','inscritos') : plural(s.n,'inscrito','inscritos')+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+' para a classificação coletiva')+'</p>' +
+    lista('Inscritos', d.inscritos, 'ins') + lista('Interessados', d.interessados, 'int') + lista('Ausentes', d.ausentes || [], 'aus') +
+    '<div class="dact">'+acoes+'</div>' + (ajuda ? '<p class="note">'+ajuda+'</p>' : '') + '</div>';
+}
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && state.dwin) fecharDist(); });
+
 function wireLicencas(){
   var sb = sbClient(), btn = document.getElementById('licbtn'), pn = document.getElementById('licpanel'); if (!btn) return;
   function chips(f, t){ document.getElementById('licchips').innerHTML = (f ? '<span class="chip">FPA '+esc(f)+'</span>' : '') + (t ? '<span class="chip">ATRP '+esc(t)+'</span>' : ''); btn.textContent = (f || t) ? 'Licenças ✓' : 'Licenças'; }
@@ -342,6 +388,8 @@ function pgAtleta(id){
     '<div class="panel"><table class="res"><thead><tr><th>Prova</th><th><span class="legend">Percentil <span><i style="background:var(--ink)"></i>geral</span><span><i style="background:var(--orange)"></i>género</span><span><i style="background:var(--grey)"></i>escalão</span></span></th><th>Tempo</th><th>Ritmo</th><th>Geral</th><th>Género</th><th>Escalão</th></tr></thead><tbody>'+rows+'</tbody></table>' +
     '<div class="chips" style="padding-top:14px"><b>Próximas provas</b>'+(prox.length ? prox.join('') : '<span class="mute">Sem inscrições marcadas.</span>')+'</div></div>'
     : '<div class="panel empty"><b>Ainda sem resultados nesta época</b><span class="mute">Os resultados entram pelo back office.</span>'+(prox.length ? '<div class="chips">'+prox.join('')+'</div>' : '')+'</div>';
+  var aus = []; DB.provas.forEach(function(p){ p.distancias.forEach(function(d){ if ((d.ausentes || []).indexOf(id) >= 0) aus.push('<a class="chip" href="#/prova/'+p.id+'">'+dmy(p.data).d+' '+dmy(p.data).m+' · '+esc(p.nome)+' · '+esc(d.dist)+'</a>'); }); });
+  if (aus.length) body += '<div class="panel" style="margin-top:12px"><div class="chips"><b>Ausências avisadas</b>'+aus.join('')+'</div></div>';
   return head + body + '<p class="note">Percentil: 100 = 1.º lugar, 0 = último. Calculado à geral, por género e por escalão.</p>';
 }
 
@@ -357,11 +405,15 @@ function pgCalendario(){
       var lines = p.distancias.map(function(d){
         var s = distStatus(d), bt = '';
         if (eu) {
-          if (d.inscritos.indexOf(eu) >= 0) bt = '<span class="dc ins">Inscrito</span>';
-          else { var j = d.interessados.indexOf(eu) >= 0; bt = '<button type="button" class="dc'+(j?' sel':'')+'" data-int="'+d._id+'" aria-pressed="'+j+'">'+(j?'✓ Tenho interesse':'Tenho interesse')+'</button>'; }
+          var est = estadoDe(d, eu);
+          bt = est === 'inscrito' ? '<button type="button" class="dc ins" data-dist="'+d._id+'">Inscrito ›</button>'
+             : est === 'ausente' ? '<button type="button" class="dc aus" data-dist="'+d._id+'">Ausente ›</button>'
+             : est === 'interessado' ? '<button type="button" class="dc sel" data-dist="'+d._id+'">✓ Interessado ›</button>'
+             : '<button type="button" class="dc" data-dist="'+d._id+'" data-novo="1">Tenho interesse</button>';
         }
-        return '<span class="dl"><b>'+esc(d.dist)+'</b><span>'+plural(s.n,'inscrito','inscritos')+(s.i?' + '+plural(s.i,'interessado','interessados'):'')+'</span>' +
-          (s.ok ? '<span>Classificação coletiva garantida</span>' : '') + (s.alerta ? '<span class="badge">'+(s.falta>1?'Faltam ':'Falta ')+s.falta+' para a classificação coletiva</span>' : '') + bt + '</span>';
+        var info = plural(s.n,'inscrito','inscritos')+(s.i?' + '+plural(s.i,'interessado','interessados'):'');
+        var al = s.ok ? '<span class="okt">Equipa garantida</span>' : '<span class="badge">'+(s.falta>1?'Faltam ':'Falta ')+s.falta+'</span>';
+        return '<span class="dl"><span class="dl1"><b>'+esc(d.dist)+'</b><span>'+info+'</span></span><span class="dl2">'+al+bt+'</span></span>';
       }).join('');
       return '<div class="ev"><a class="date" href="#/prova/'+p.id+'"><b>'+dm.d+'</b><span>'+dm.m+'</span></a><span><a class="n" href="#/prova/'+p.id+'">'+esc(p.nome)+'</a><br><span class="s">'+esc(p.local)+' · '+esc(p.tipo)+'</span>'+lines+'</span></div>';
     }).join('') + '</div>' +
@@ -472,14 +524,10 @@ function route(){
 }
 main.addEventListener('click', function(e){
   var b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.int && ME && ME.atleta) {
-    var did = +b.dataset.int, quer = b.getAttribute('aria-pressed') !== 'true', me = ME.atleta.id; b.disabled = true;
-    sbClient().rpc('pg_interesse', { d: did, quer: quer }).then(function(r){
-      if (r.error) { b.disabled = false; return window.alert('Não foi possível: ' + r.error.message + '. Confirma que correste o ficheiro 03 no Supabase.'); }
-      DB.provas.forEach(function(p){ p.distancias.forEach(function(d){ if (d._id === did) { d.interessados = d.interessados.filter(function(x){ return x !== me; }); if (quer) d.interessados.push(me); } }); });
-      var y = window.scrollY; route(); window.scrollTo(0, y);
-    });
-    return;
+  if (b.dataset.dist && ME && ME.atleta) {
+    var did = +b.dataset.dist;
+    if (b.dataset.novo) { b.disabled = true; return mudarEstado(did, 'interessado', function(){ abrirDist(did); }); }
+    return abrirDist(did);
   }
   if (b.dataset.tab) { state.calTab = b.dataset.tab; state.calPage = 0; route(); }
   if (b.dataset.pg) { state.calPage += +b.dataset.pg; route(); }
@@ -518,7 +566,8 @@ function loadData(){
           return { _id: d.id, dist: d.dist, min: d.min,
             coletiva: d.col_lugar ? { lugar: d.col_lugar, total: d.col_total } : null,
             inscritos: ins.filter(function(i){ return i.distancia_id === d.id && i.estado === 'inscrito'; }).map(function(i){ return i.atleta_id; }),
-            interessados: ins.filter(function(i){ return i.distancia_id === d.id && i.estado === 'interessado'; }).map(function(i){ return i.atleta_id; }) };
+            interessados: ins.filter(function(i){ return i.distancia_id === d.id && i.estado === 'interessado'; }).map(function(i){ return i.atleta_id; }),
+            ausentes: ins.filter(function(i){ return i.distancia_id === d.id && i.estado === 'ausente'; }).map(function(i){ return i.atleta_id; }) };
         }) };
     });
     var resultados = res.filter(function(r){ return byDist[r.distancia_id]; }).map(function(r){

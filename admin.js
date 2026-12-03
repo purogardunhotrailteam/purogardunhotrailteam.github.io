@@ -276,8 +276,8 @@ function pgProvaEdit(id){
   var ats = DB.atletas.filter(function(a){ return !a.menor; });
   var blocks = p.distancias.map(function(d){
     var rows = ats.map(function(a){
-      var st = d.inscritos.indexOf(a.id) >= 0 ? 'inscrito' : d.interessados.indexOf(a.id) >= 0 ? 'interessado' : '';
-      return '<div class="insc-row"><span>' + esc(a.nome) + '</span><select class="inp" data-d="' + d._id + '" data-a="' + a.id + '" aria-label="Estado de ' + esc(a.nome) + ' em ' + esc(d.dist) + '">' + opts([['','Não vai'],['inscrito','Inscrito'],['interessado','Interessado']], st) + '</select></div>';
+      var st = d.inscritos.indexOf(a.id) >= 0 ? 'inscrito' : d.interessados.indexOf(a.id) >= 0 ? 'interessado' : (d.ausentes || []).indexOf(a.id) >= 0 ? 'ausente' : '';
+      return '<div class="insc-row"><span>' + esc(a.nome) + '</span><select class="inp" data-d="' + d._id + '" data-a="' + a.id + '" aria-label="Estado de ' + esc(a.nome) + ' em ' + esc(d.dist) + '">' + opts([['','Não vai'],['inscrito','Inscrito'],['interessado','Interessado'],['ausente','Ausente']], st) + '</select></div>';
     }).join('');
     return '<div class="panel form"><div class="row"><h2>' + esc(d.dist) + '</h2></div>' +
       '<div class="grid3"><div><label>Mínimo para a classificação coletiva</label><input class="inp" type="number" min="1" data-min="' + d._id + '" value="' + d.min + '"></div>' +
