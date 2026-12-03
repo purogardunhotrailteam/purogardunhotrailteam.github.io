@@ -360,7 +360,7 @@ function pgEquipa(){
 function pgAtletas(){
   var list = DB.atletas.filter(function(a){ return !a.menor; }).map(function(a){
     var n = DB.resultados.filter(function(r){ return r.atleta === a.id; }).length;
-    return '<a class="card" href="#/atleta/'+a.id+'"><span class="ph">'+photo(a)+'<span>'+esc(iniciais(a.nome))+'</span></span><span class="tx"><b>'+esc(a.nome)+'</b><span>'+esc(a.escalao || 'Escalão por definir')+'</span><span>'+plural(n,'prova','provas')+'</span></span></a>';
+    return '<a class="card" href="#/atleta/'+a.id+'"><span class="ph">'+(photo(a) || '<span>'+esc(iniciais(a.nome))+'</span>')+'</span><span class="tx"><b>'+esc(a.nome)+'</b><span>'+esc(a.escalao || 'Escalão por definir')+'</span><span>'+plural(n,'prova','provas')+'</span></span></a>';
   }).join('');
   return '<div class="row"><h1>Atletas</h1><span class="mute">Toca num atleta para ver os resultados dele</span></div><input class="inp" id="busca" type="search" placeholder="Procurar atleta" aria-label="Procurar atleta" autocomplete="off"><div class="cards" id="cards">'+list+'</div>';
 }
@@ -382,7 +382,7 @@ function pgAtleta(id){
     var i = d.inscritos.indexOf(id) >= 0, j = d.interessados.indexOf(id) >= 0;
     if (i || j) prox.push('<a class="chip" href="#/prova/'+p.id+'">'+dmy(p.data).d+' '+dmy(p.data).m+' · '+esc(p.nome)+' · '+esc(d.dist)+(j?' (interessado)':'')+'</a>');
   }); });
-  var head = '<div class="ahead"><span class="avatar">'+photo(a)+'<span>'+esc(iniciais(a.nome))+'</span></span><div class="who"><span class="mute">'+esc(a.escalao || 'Escalão por definir')+' · Época '+esc(DB.epoca)+'</span><h1>'+esc(a.nome)+'</h1></div>' +
+  var head = '<div class="ahead"><span class="avatar">'+(photo(a) || '<span>'+esc(iniciais(a.nome))+'</span>')+'</span><div class="who"><span class="mute">'+esc(a.escalao || 'Escalão por definir')+' · Época '+esc(DB.epoca)+'</span><h1>'+esc(a.nome)+'</h1></div>' +
     '<div class="stats"><div class="stat"><b>'+rs.length+'</b><span>provas</span></div><div class="stat o"><b>'+pods+'</b><span>pódios de escalão</span></div><div class="stat"><b>'+(best?'P'+best:'-')+'</b><span>melhor percentil</span></div></div></div>';
   var body = rs.length ?
     '<div class="panel"><table class="res"><thead><tr><th>Prova</th><th><span class="legend">Percentil <span><i style="background:var(--ink)"></i>geral</span><span><i style="background:var(--orange)"></i>género</span><span><i style="background:var(--grey)"></i>escalão</span></span></th><th>Tempo</th><th>Ritmo</th><th>Geral</th><th>Género</th><th>Escalão</th></tr></thead><tbody>'+rows+'</tbody></table>' +
