@@ -92,12 +92,15 @@ function pgImportar(){
     '<label for="ip">Prova</label><select id="ip">' + opts(provasOpts, (DB.provas.filter(isPast).slice(-1)[0] || {}).id) + '</select>' +
     '<label for="id">Distância</label><select id="id"></select>' +
     '<div class="ocr"><label for="iimg">Ler de screenshots (podes juntar vários: resultados e classificação coletiva)</label><input id="iimg" type="file" accept="image/*" multiple class="inp">' +
-    '<label for="itot">Total de participantes (para o lugar geral)</label><input id="itot" type="number" min="1" class="inp" placeholder="ex.: 496">' +
+    '<label for="itot">Total de participantes (geral)</label><input id="itot" type="number" min="1" class="inp" placeholder="ex.: 496">' +
+    '<div class="grid2" style="gap:10px"><div><label for="itm">Total masculinos</label><input id="itm" type="number" min="1" class="inp" placeholder="ex.: 364"></div><div><label for="itf">Total femininos</label><input id="itf" type="number" min="1" class="inp" placeholder="ex.: 132"></div></div>' +
+    '<label for="ite">Total por escalão</label><input id="ite" class="inp" placeholder="ex.: M40=62, M50=48, F35=18" autocomplete="off">' +
+    '<p class="note">Com estes totais, nas linhas basta escrever o lugar (ex.: 7) em Género e Escalão; o total é acrescentado sozinho.</p>' +
     '<button class="btn ghost small" id="iocr" type="button">Ler screenshots</button><div id="iom"></div>' +
     '<p class="note">Também podes colar um screenshot com Ctrl+V. A leitura é feita neste computador, sem contas nem custos, e pode errar: confirma sempre os números no texto abaixo antes de gravar.</p></div>' +
     '<label for="it">Resultados (uma linha por atleta)</label>' +
     '<textarea id="it" placeholder="Atleta; Tempo; Ritmo; Geral; Género; Escalão; Nome do escalão&#10;Tiago Afonso; 40:03; 4\'00&quot;; 38/496; 38/364; 7/62; M40"></textarea>' +
-    '<p class="note">Cola da folha de cálculo (separado por tabulação ou ponto e vírgula). Os lugares escrevem-se como 38/496.</p>' +
+    '<p class="note">Cola da folha de cálculo (separado por tabulação ou ponto e vírgula). Os lugares escrevem-se como 38/496 ou só 38 (se preencheste os totais acima).</p>' +
     '<div class="grid2"><div><label for="cl">Classificação coletiva: lugar</label><input id="cl" type="number" min="1" class="inp"></div><div><label for="ct">de quantas equipas</label><input id="ct" type="number" min="1" class="inp"></div></div>' +
     '<label for="if">Pasta de fotos da prova (Google Drive)</label><input id="if" placeholder="https://drive.google.com/drive/folders/..." class="inp">' +
     '<button class="btn" id="ib" type="button">Ver pré-visualização</button></div>' +
@@ -159,12 +162,17 @@ function pgImportar(){
       var n = norm(c[0]);
       var at = DB.atletas.find(function(a){ return norm(a.nome) === n; }) ||
         DB.atletas.find(function(a){ var w = norm(a.nome).split(' '); return w.length > 1 && n.indexOf(w[0]) === 0 && n.indexOf(w[w.length-1]) > 0; });
-      var g = pair(c[3]), q = pair(c[4]), e = pair(c[5]);
-      return { raw: c[0], at: at, tempo: c[1], ritmo: c[2], g: g, q: q, e: e, escn: c[6] || (at && at.escalao) || '', ok: !!(at && c[1] && g[0]) };
+      var escn = c[6] || (at && at.escalao) || '';
+      var tg = +document.getElementById('itot').value || null, tm = +document.getElementById('itm').value || null, tf = +document.getElementById('itf').value || null;
+      var tes = {}; document.getElementById('ite').value.split(/[,;]/).forEach(function(x){ var m = /^\s*([^=:]+?)\s*[=:]\s*(\d+)\s*$/.exec(x); if (m) tes[m[1].toUpperCase()] = +m[2]; });
+      var pair2 = function(s, tot){ var v = pair(s); if (v[0] == null) { var b = /^\s*(\d+)\s*$/.exec(s || ''); if (b) return [+b[1], tot || null]; } return v; };
+      var g = pair2(c[3], tg), q = pair2(c[4], at && at.sexo === 'F' ? tf : tm), e = pair2(c[5], tes[String(escn).toUpperCase()] || null);
+      var falta = !c[1] ? 'tempo' : !g[0] ? 'lugar geral' : !g[1] ? 'total geral' : !q[0] ? 'lugar no género' : !q[1] ? 'total do género' : !e[0] ? 'lugar no escalão' : !e[1] ? 'total do escalão' : '';
+      return { raw: c[0], at: at, tempo: c[1], ritmo: c[2], g: g, q: q, e: e, escn: escn, falta: falta, ok: !!(at && !falta) };
     });
     var bad = parsed.filter(function(r){ return !r.ok; }).length;
-    document.getElementById('iv').innerHTML = '<table class="res"><thead><tr><th>Atleta</th><th>Tempo</th><th>Geral</th><th>Escalão</th><th>Estado</th></tr></thead><tbody>' +
-      parsed.map(function(r){ return '<tr><td><b>' + esc(r.at ? r.at.nome : r.raw) + '</b></td><td class="t">' + esc(r.tempo) + '</td><td>' + (r.g[0] ? r.g[0] + '/' + r.g[1] : '?') + '</td><td>' + (r.e[0] ? r.e[0] + '/' + r.e[1] + ' ' + esc(r.escn) : '-') + '</td><td>' + (r.ok ? 'Pronto' : '<span class="warn">' + (r.at ? 'Falta tempo ou lugar' : 'Atleta não encontrado') + '</span>') + '</td></tr>'; }).join('') +
+    document.getElementById('iv').innerHTML = '<table class="res"><thead><tr><th>Atleta</th><th>Tempo</th><th>Geral</th><th>Género</th><th>Escalão</th><th>Estado</th></tr></thead><tbody>' +
+      parsed.map(function(r){ return '<tr><td><b>' + esc(r.at ? r.at.nome : r.raw) + '</b></td><td class="t">' + esc(r.tempo) + '</td><td>' + (r.g[0] ? r.g[0] + '/' + (r.g[1] || '?') : '?') + '</td><td>' + (r.q[0] ? r.q[0] + '/' + (r.q[1] || '?') : '-') + '</td><td>' + (r.e[0] ? r.e[0] + '/' + (r.e[1] || '?') + ' ' + esc(r.escn) : '-') + '</td><td>' + (r.ok ? 'Pronto' : '<span class="warn">' + (r.at ? 'Falta ' + r.falta : 'Atleta não encontrado') + '</span>') + '</td></tr>'; }).join('') +
       '</tbody></table><div id="im" style="margin:12px 0"></div>' +
       (parsed.length ? '<button class="btn" id="is">Gravar ' + plural(parsed.length - bad, 'resultado', 'resultados') + '</button>' : '') +
       (bad ? '<p class="note">As linhas com aviso não são gravadas. Acrescenta primeiro o atleta em "Atletas" ou corrige o nome.</p>' : '');
