@@ -7,9 +7,12 @@ var session = null;
 function shell(active, html){
   document.getElementById('top').hidden = false;
   document.getElementById('dock').hidden = true;
-  var ad = document.getElementById('adock'); ad.hidden = false;
-  ad.querySelectorAll('a').forEach(function(a){ if (a.dataset.anav === active) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
-  main.innerHTML = html;
+  document.getElementById('adock').hidden = true;
+  document.body.classList.add('is-adm');
+  var o = [['importar','Importar resultados'],['provas','Provas'],['atletas','Atletas'],['contas','Contas'],['social','Redes']];
+  var nav = '<div class="anav"><label for="asel">Administração</label><select id="asel" class="inp">' + o.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===active?' selected':'')+'>'+x[1]+'</option>'; }).join('') + '<option value="sair">Sair da administração</option></select></div>';
+  main.innerHTML = nav + html;
+  document.getElementById('asel').addEventListener('change', function(){ location.hash = this.value === 'sair' ? '#/pessoal' : '#/admin/' + this.value; });
   document.title = 'Administração · Puro Gardunho';
   window.scrollTo(0,0);
 }

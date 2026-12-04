@@ -17,6 +17,7 @@ function atleta(id){ return DB.atletas.find(function(a){ return a.id === id; });
 function prova(id){ return DB.provas.find(function(p){ return p.id === id; }); }
 function iniciais(n){ return n.split(' ').map(function(w){ return w[0]; }).join('').replace(/\./g,'').slice(0,2); }
 function photo(a){ return (!a.menor && a.foto) ? '<img src="'+esc(a.foto)+'" alt="Foto de '+esc(a.nome)+'">' : ''; }
+function zoomA(a){ return (!a.menor && a.foto) ? ' data-zoom="'+esc(a.foto)+'" data-nome="'+esc(a.nome)+'" tabindex="0" role="button" aria-label="Ver a foto de '+esc(a.nome)+'"' : ''; }
 function P(a){ return 'P' + pct(a); }
 function primeiro(n){ return String(n||'').trim().split(' ')[0]; }
 function plural(n, s, p){ return n + ' ' + (n === 1 ? s : p); }
@@ -199,9 +200,45 @@ function pgPessoal(){
 /* ---------- área pessoal: foto, interesse nas provas, nova prova ---------- */
 function fotoBloco(){
   var me = ME.atleta;
-  return '<label class="pav" aria-label="Mudar a minha foto"><span class="pimg">'+(me.foto ? '<img src="'+esc(me.foto)+'" alt="A minha foto">' : '<span>'+esc(iniciais(me.nome))+'</span>')+'</span>' +
-    '<span class="pcam" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>' +
-    '<input type="file" id="pfile" accept="image/*" hidden></label>' + (me.foto ? '<button type="button" class="plink" id="pdel">Remover foto</button>' : '') + '<span id="pmsg" class="plink" role="status"></span>';
+  return '<span class="pav"><span class="pimg"'+(me.foto ? ' data-zoom="'+esc(me.foto)+'" data-nome="'+esc(me.nome)+'" data-own="1" tabindex="0" role="button" aria-label="Ver a minha foto"' : '')+'>'+(me.foto ? '<img src="'+esc(me.foto)+'" alt="A minha foto">' : '<span>'+esc(iniciais(me.nome))+'</span>')+'</span>' +
+    '<label class="pcam" aria-label="Mudar a minha foto" title="Mudar foto"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><input type="file" id="pfile" accept="image/*" hidden></label></span><span id="pmsg" class="plink" role="status"></span>';
+}
+/* ampliar fotos: toque/clique abre; rato por cima mostra uma pré-visualização */
+function abrirFoto(z){
+  var el = document.getElementById('fwin');
+  if (!el) { el = document.createElement('div'); el.id = 'fwin'; el.className = 'dwin fwin'; document.body.appendChild(el); }
+  var own = z.dataset.own;
+  el.innerHTML = '<div class="fsheet" role="dialog" aria-modal="true" aria-label="Foto de '+esc(z.dataset.nome)+'"><button type="button" class="dx" data-fx aria-label="Fechar">×</button><img src="'+esc(z.dataset.zoom)+'" alt="Foto de '+esc(z.dataset.nome)+'"><b>'+esc(z.dataset.nome)+'</b>' +
+    (own ? '<div class="dact"><button type="button" class="btn" data-fact="mudar">Mudar foto</button><button type="button" class="btn ghost" data-fact="remover">Remover</button></div>' : '') + '</div>';
+  el.hidden = false; var c = el.querySelector('[data-fx]'); if (c) c.focus();
+}
+function fecharFoto(){ var el = document.getElementById('fwin'); if (el) el.hidden = true; }
+document.addEventListener('click', function(e){
+  var f = document.getElementById('fwin');
+  if (f && !f.hidden) {
+    if (e.target === f || e.target.closest('[data-fx]')) { fecharFoto(); return; }
+    var fa = e.target.closest('[data-fact]');
+    if (fa) { if (fa.dataset.fact === 'mudar') { fecharFoto(); var pf = document.getElementById('pfile'); if (pf) pf.click(); } else if (state.fotoRemover) state.fotoRemover(); return; }
+    return;
+  }
+  var z = e.target.closest('[data-zoom]'); if (!z) return;
+  e.preventDefault(); e.stopPropagation(); hideTip(); abrirFoto(z);
+}, true);
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') fecharFoto();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-zoom]')) { e.preventDefault(); abrirFoto(e.target); }
+});
+function hideTip(){ var t = document.getElementById('ftip'); if (t) t.hidden = true; }
+if (window.matchMedia && matchMedia('(hover:hover)').matches) {
+  document.addEventListener('mouseover', function(e){
+    var z = e.target.closest && e.target.closest('[data-zoom]'); if (!z) return;
+    var t = document.getElementById('ftip'); if (!t) { t = document.createElement('img'); t.id = 'ftip'; t.className = 'ftip'; t.alt = ''; document.body.appendChild(t); }
+    t.src = z.dataset.zoom; var r = z.getBoundingClientRect(), W = 240;
+    t.style.left = Math.max(8, Math.min(window.innerWidth - W - 8, r.left + r.width/2 - W/2)) + 'px';
+    t.style.top = (r.bottom + 10 + W > window.innerHeight ? Math.max(8, r.top - W - 10) : r.bottom + 10) + 'px';
+    t.hidden = false;
+  });
+  document.addEventListener('mouseout', function(e){ if (e.target.closest && e.target.closest('[data-zoom]')) hideTip(); });
 }
 function secProvas(){
   var form = '<form class="form panel" id="npf" hidden><label for="npn">Nome da prova</label><input id="npn" required maxlength="120" autocomplete="off">' +
@@ -252,14 +289,14 @@ function wireFoto(){
     var msg = document.getElementById('pmsg'); if (msg) msg.textContent = 'A guardar…';
     return sb.rpc('pg_minha_foto', { f: v }).then(function(r){
       if (r.error) { if (msg) msg.textContent = 'Não foi possível: ' + r.error.message; return; }
-      ME.atleta.foto = v || null; box.innerHTML = fotoBloco();
+      ME.atleta.foto = v || null; box.innerHTML = fotoBloco(); fecharFoto();
     });
   }
   box.addEventListener('change', function(e){
     if (e.target.id !== 'pfile' || !e.target.files[0]) return;
     reduzirFoto(e.target.files[0]).then(guardar).catch(function(err){ var m = document.getElementById('pmsg'); if (m) m.textContent = err.message; });
   });
-  box.addEventListener('click', function(e){ if (e.target.id === 'pdel') guardar(''); });
+  state.fotoRemover = function(){ guardar(''); };
 }
 
 /* ---------- janela da distância: interessado → inscrito → ausente ---------- */
@@ -360,7 +397,7 @@ function pgEquipa(){
 function pgAtletas(){
   var list = DB.atletas.filter(function(a){ return !a.menor; }).map(function(a){
     var n = DB.resultados.filter(function(r){ return r.atleta === a.id; }).length;
-    return '<a class="card" href="#/atleta/'+a.id+'"><span class="ph">'+(photo(a) || '<span>'+esc(iniciais(a.nome))+'</span>')+'</span><span class="tx"><b>'+esc(a.nome)+'</b><span>'+esc(a.escalao || 'Escalão por definir')+'</span><span>'+plural(n,'prova','provas')+'</span></span></a>';
+    return '<a class="card" href="#/atleta/'+a.id+'"><span class="ph"'+zoomA(a)+'>'+(photo(a) || '<span>'+esc(iniciais(a.nome))+'</span>')+'</span><span class="tx"><b>'+esc(a.nome)+'</b><span>'+esc(a.escalao || 'Escalão por definir')+'</span><span>'+plural(n,'prova','provas')+'</span></span></a>';
   }).join('');
   return '<div class="row"><h1>Atletas</h1><span class="mute">Toca num atleta para ver os resultados dele</span></div><input class="inp" id="busca" type="search" placeholder="Procurar atleta" aria-label="Procurar atleta" autocomplete="off"><div class="cards" id="cards">'+list+'</div>';
 }
@@ -382,7 +419,7 @@ function pgAtleta(id){
     var i = d.inscritos.indexOf(id) >= 0, j = d.interessados.indexOf(id) >= 0;
     if (i || j) prox.push('<a class="chip" href="#/prova/'+p.id+'">'+dmy(p.data).d+' '+dmy(p.data).m+' · '+esc(p.nome)+' · '+esc(d.dist)+(j?' (interessado)':'')+'</a>');
   }); });
-  var head = '<div class="ahead"><span class="avatar">'+(photo(a) || '<span>'+esc(iniciais(a.nome))+'</span>')+'</span><div class="who"><span class="mute">'+esc(a.escalao || 'Escalão por definir')+' · Época '+esc(DB.epoca)+'</span><h1>'+esc(a.nome)+'</h1></div>' +
+  var head = '<div class="ahead"><span class="avatar"'+zoomA(a)+'>'+(photo(a) || '<span>'+esc(iniciais(a.nome))+'</span>')+'</span><div class="who"><span class="mute">'+esc(a.escalao || 'Escalão por definir')+' · Época '+esc(DB.epoca)+'</span><h1>'+esc(a.nome)+'</h1></div>' +
     '<div class="stats"><div class="stat"><b>'+rs.length+'</b><span>provas</span></div><div class="stat o"><b>'+pods+'</b><span>pódios de escalão</span></div><div class="stat"><b>'+(best?'P'+best:'-')+'</b><span>melhor percentil</span></div></div></div>';
   var body = rs.length ?
     '<div class="panel"><table class="res"><thead><tr><th>Prova</th><th><span class="legend">Percentil <span><i style="background:var(--ink)"></i>geral</span><span><i style="background:var(--orange)"></i>género</span><span><i style="background:var(--grey)"></i>escalão</span></span></th><th>Tempo</th><th>Ritmo</th><th>Geral</th><th>Género</th><th>Escalão</th></tr></thead><tbody>'+rows+'</tbody></table>' +
@@ -406,22 +443,27 @@ function pgCalendario(){
         var s = distStatus(d), bt = '';
         if (eu) {
           var est = estadoDe(d, eu);
-          bt = est === 'inscrito' ? '<button type="button" class="dc ins" data-dist="'+d._id+'">Inscrito ›</button>'
-             : est === 'ausente' ? '<button type="button" class="dc aus" data-dist="'+d._id+'">Ausente ›</button>'
-             : est === 'interessado' ? '<button type="button" class="dc sel" data-dist="'+d._id+'">✓ Interessado ›</button>'
-             : '<button type="button" class="dc" data-dist="'+d._id+'" data-novo="1">Tenho interesse</button>';
+          bt = est === 'inscrito' ? '<button type="button" class="dc ins" data-dist="'+d._id+'">Inscrito</button>'
+             : est === 'ausente' ? '<button type="button" class="dc aus" data-dist="'+d._id+'">Ausente</button>'
+             : est === 'interessado' ? '<button type="button" class="dc sel" data-dist="'+d._id+'">✓ Interessado</button>'
+             : '<button type="button" class="dc" data-dist="'+d._id+'" data-novo="1">Interesse</button>';
         }
         var info = plural(s.n,'inscrito','inscritos')+(s.i?' + '+plural(s.i,'interessado','interessados'):'');
-        var al = s.ok ? '<span class="okt">Equipa garantida</span>' : '<span class="badge">'+(s.falta>1?'Faltam ':'Falta ')+s.falta+'</span>';
+        var al = s.ok ? '<span class="okt">✅ Equipa garantida</span>' : '<span class="alr">⚠️ '+(s.falta>1?'Faltam ':'Falta ')+s.falta+' para a coletiva</span>';
         return '<span class="dl"><span class="dl1"><b>'+esc(d.dist)+'</b><span>'+info+'</span></span><span class="dl2">'+al+bt+'</span></span>';
       }).join('');
       return '<div class="ev"><a class="date" href="#/prova/'+p.id+'"><b>'+dm.d+'</b><span>'+dm.m+'</span></a><span><a class="n" href="#/prova/'+p.id+'">'+esc(p.nome)+'</a><br><span class="s">'+esc(p.local)+' · '+esc(p.tipo)+'</span>'+lines+'</span></div>';
     }).join('') + '</div>' +
     '<div class="row"><span class="note">Classificação coletiva: mínimo de 3 atletas por distância, salvo indicação da prova.</span><span class="pager"><button class="btn ghost small" data-pg="-1"'+(state.calPage===0?' disabled':'')+'>Anterior</button>Página '+(state.calPage+1)+' de '+np+'<button class="btn ghost small" data-pg="1"'+(state.calPage>=np-1?' disabled':'')+'>Seguinte</button></span></div>';
   } else {
-    body = '<div class="done">' + past.map(function(p){
-      var dm = dmy(p.data);
-      return '<a href="#/prova/'+p.id+'"><span class="mute" style="font-size:13px">'+dm.d+' '+dm.m+' · '+esc(p.tipo)+'</span><b style="font-size:18px">'+esc(p.nome)+'</b><span class="mute" style="font-size:14px">'+esc(p.local)+'</span><span class="col">'+esc(pastSummary(p))+'</span></a>';
+    body = '<div class="cal">' + past.map(function(p){
+      var dm = dmy(p.data), rs = resOf(p.id);
+      var lines = p.distancias.filter(function(d){ return d.coletiva || rs.some(function(r){ return r.dist === d.dist; }); }).map(function(d){
+        var dr = rs.filter(function(r){ return r.dist === d.dist; }), best = dr.length ? Math.min.apply(null, dr.map(function(r){ return r.geral[0]; })) : 0;
+        var col = d.coletiva ? '<span class="pcol">Coletiva: '+d.coletiva.lugar+'.º de '+d.coletiva.total+' equipas</span>' : '<span class="mute2">Sem classificação coletiva</span>';
+        return '<span class="dl"><span class="dl1"><b>'+esc(d.dist)+'</b><span>'+plural(dr.length,'atleta','atletas')+'</span></span><span class="dl2">'+col+(best ? '<span class="mute2">Melhor: '+best+'.º geral</span>' : '')+'</span></span>';
+      }).join('') || '<span class="dl"><span class="mute2">Resultados por importar</span></span>';
+      return '<div class="ev"><a class="date" href="#/prova/'+p.id+'"><b>'+dm.d+'</b><span>'+dm.m+'</span></a><span><a class="n" href="#/prova/'+p.id+'">'+esc(p.nome)+'</a><br><span class="s">'+esc(p.local)+' · '+esc(p.tipo)+'</span>'+lines+'</span></div>';
     }).join('') + '</div>';
   }
   var nova = ME.atleta && state.calTab === 'prox' ? '<section id="provas-sec" aria-label="Nova prova">' + secProvas() + '</section>' : '';
@@ -443,7 +485,7 @@ function pgProva(id){
     }
     var s = distStatus(d);
     var ppl = d.inscritos.map(function(x){ return '<a href="#/atleta/'+x+'">'+esc(atleta(x).nome)+'</a>'; }).concat(d.interessados.map(function(x){ return '<a href="#/atleta/'+x+'">'+esc(atleta(x).nome)+' <span class="mute">(interessado)</span></a>'; })).join('');
-    var stat = s.ok ? '<b>Classificação coletiva garantida · '+plural(s.n,'inscrito','inscritos')+'</b>' : s.alerta ? '<span class="badge">'+plural(s.n,'inscrito','inscritos')+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+' para a classificação coletiva</span>' : '<span class="mute">Sem inscritos · sem classificação coletiva</span>';
+    var stat = s.ok ? '<b>Classificação coletiva garantida · '+plural(s.n,'inscrito','inscritos')+'</b>' : s.alerta ? '<span class="alr">⚠️ '+plural(s.n,'inscrito','inscritos')+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+' para a classificação coletiva</span>' : '<span class="mute">Sem inscritos · sem classificação coletiva</span>';
     return '<section class="panel"><div class="row"><h2>'+esc(d.dist)+'</h2><span class="note">Mínimo '+d.min+' para a classificação coletiva</span></div><p>'+stat+'</p><div class="people">'+(ppl || '<span class="mute">Ainda ninguém nesta distância.</span>')+'</div></section>';
   }).join('');
   if (pastP && !rs.length) blocks = '<div class="panel empty"><b>Resultados por importar</b><span class="mute">Ainda não foram carregados os resultados desta prova.</span></div>';
@@ -486,10 +528,11 @@ function route(){
   if (!page) { location.hash = ME.atleta ? '#/pessoal' : '#/equipa'; return; }
   if (page === 'admin') {
     if (ME.perfil.papel !== 'admin') { location.hash = '#/pessoal'; return; }
-    document.querySelector('.valores').hidden = true;
+    document.querySelector('.valores').hidden = false;
     document.getElementById('top').hidden = false; renderHeader();
     return window.PGAdmin ? window.PGAdmin.route(h.slice(1)) : (main.innerHTML = '<div class="empty"><h1>Administração indisponível</h1></div>');
   }
+  document.body.classList.remove('is-adm');
   var html, nav = page;
   if (page === 'pessoal') html = pgPessoal();
   else if (page === 'equipa') html = pgEquipa();
