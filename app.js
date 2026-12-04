@@ -176,7 +176,7 @@ function cardAlertas(){
   }).join('');
   return '<details class="alertas" id="alertas"'+(state.alertOpen?' open':'')+'><summary><span class="dot"></span><span>'+esc(txt)+'</span></summary><div class="allist">'+lista+'</div></details>';
 }
-var SHARE_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>';
+var SHARE_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
 function btnRecap(t){ return '<button type="button" class="shr" data-recap="'+t+'" aria-label="'+(t === 'equipa' ? 'Partilhar o recap da equipa' : 'Partilhar o meu recap da época')+'" title="Partilhar recap">'+SHARE_SVG+'</button>'; }
 function pgPessoal(){
   var me = ME.atleta, fut = DB.provas.filter(function(p){ return !isPast(p); });

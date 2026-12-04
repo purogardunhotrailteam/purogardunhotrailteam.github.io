@@ -179,7 +179,7 @@
     }
     return el;
   }
-  var SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>';
+  var SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>';
   function abrir(tipo){
     var el = janela();
     el.innerHTML = '<div class="dsheet" role="dialog" aria-modal="true" aria-label="Recap da época"><div class="drow"><div><b style="font-size:18px">Recap da época</b><span class="mute">' + (tipo === 'atleta' ? 'A tua época e a da equipa' : 'A época da equipa') + '</span></div><button type="button" class="dx" data-rx aria-label="Fechar">×</button></div><div class="rload" role="status">A preparar os cartões…</div></div>';
