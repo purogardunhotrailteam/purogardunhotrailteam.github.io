@@ -373,8 +373,11 @@ function wireLigar(){
 function pgEquipa(){
   var past = DB.provas.filter(isPast), fut = DB.provas.filter(function(p){ return !isPast(p); });
   var cols = []; past.forEach(function(p){ p.distancias.forEach(function(d){ if (d.coletiva) cols.push({p:p,d:d}); }); });
-  var best = cols.slice().sort(function(a,b){ return a.d.coletiva.lugar / a.d.coletiva.total - b.d.coletiva.lugar / b.d.coletiva.total; })[0];
-  var gold = best ? '<a class="gold" href="#/prova/'+best.p.id+'"><span class="gl">Melhor da época · classificação coletiva</span><span class="gv">'+best.d.coletiva.lugar+'.º <small>de '+best.d.coletiva.total+' equipas</small></span><span class="gs">'+esc(best.p.nome)+' · '+esc(best.d.dist)+'</span></a>' : '';
+  function pc(c){ return c.total > 1 ? (c.total - c.lugar) / (c.total - 1) : 1; }
+  var rank = cols.slice().sort(function(a,b){ return pc(b.d.coletiva) - pc(a.d.coletiva) || b.d.coletiva.total - a.d.coletiva.total; }), best = rank[0];
+  function mini(x, cls, tit){ return '<a class="pod2 '+cls+'" href="#/prova/'+x.p.id+'"><span class="gl">'+tit+'</span><span class="gv">'+x.d.coletiva.lugar+'.º</span><span class="gt">de '+x.d.coletiva.total+' equipas</span><span class="gs">'+esc(x.p.nome)+' · '+esc(x.d.dist)+'</span></a>'; }
+  var podio = rank.length > 1 ? '<div class="podio">' + mini(rank[1], 'prata', '2.º melhor resultado') + (rank[2] ? mini(rank[2], 'bronze', '3.º melhor resultado') : '') + '</div>' : '';
+  var gold = best ? '<a class="gold" href="#/prova/'+best.p.id+'"><span class="gl">Melhor resultado da época · classificação coletiva</span><span class="gv">'+best.d.coletiva.lugar+'.º <small>de '+best.d.coletiva.total+' equipas</small></span><span class="gs">'+esc(best.p.nome)+' · '+esc(best.d.dist)+'</span></a>' : '';
   function fimSemana(d){ var t = new Date(d + 'T12:00:00Z'), w = t.getUTCDay(); if (w === 0) t = new Date(t.getTime() - 86400000); return (w === 6 || w === 0) ? t.toISOString().slice(0,10) : d; }
   var chave = fut.length ? fimSemana(fut[0].data) : '';
   var cards = [];
@@ -389,7 +392,7 @@ function pgEquipa(){
   var res = DB.resultados, feitas = past.filter(function(p){ return resOf(p.id).length; }).length;
   var podE = res.filter(function(r){ return r.escalao[0] <= 3; }).length, podG = res.filter(function(r){ return r.geral[0] <= 3; }).length;
   var stats = [[DB.atletas.length,'atletas'],[res.length,'participações'],[feitas,'provas com resultados'],[podE,'pódios de escalão'],[podG,'pódios gerais']].map(function(x){ return '<div class="nm"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>'; }).join('');
-  return '<div class="row"><h1>A equipa</h1></div>' + gold + cardAlertas() +
+  return '<div class="row"><h1>A equipa</h1></div>' + gold + podio + cardAlertas() +
     '<section aria-label="Números"><h2 class="sec">Números da época</h2><div class="nums">'+stats+'</div></section>' +
     '<section aria-label="Provas da equipa"><div class="tlscroll" id="tls">'+tl+'</div></section>';
 }

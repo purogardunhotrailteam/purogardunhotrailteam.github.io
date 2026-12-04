@@ -490,3 +490,13 @@ details.alertas summary{padding:16px 18px}
 .licline{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:var(--mute)}
 .licline:empty{display:none}
 .licline b{color:var(--ink);font-weight:600}
+
+.podio{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pod2{display:flex;flex-direction:column;gap:4px;border-radius:16px;padding:18px;text-decoration:none;min-width:0}
+.pod2:only-child{grid-column:1/-1}
+.pod2 .gl{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.pod2 .gv{font-size:38px;font-weight:800;line-height:1.05;letter-spacing:-0.03em}
+.pod2 .gt{font-size:14px;font-weight:600}
+.pod2 .gs{font-size:13px;font-weight:600;margin-top:4px;overflow-wrap:anywhere}
+.pod2.prata{background:#D5D9DE;color:#2B3036}
+.pod2.bronze{background:#E0B08A;color:#4A2A12}
