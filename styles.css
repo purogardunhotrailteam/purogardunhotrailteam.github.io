@@ -486,3 +486,7 @@ details.alertas summary{padding:16px 18px}
 .ev .dl2 .dc{flex:0 0 auto}
 .ev .dl1>span{text-align:right}
 .fsheet{padding-top:48px}
+
+.licline{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:var(--mute)}
+.licline:empty{display:none}
+.licline b{color:var(--ink);font-weight:600}
