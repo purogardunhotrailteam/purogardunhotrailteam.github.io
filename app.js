@@ -176,9 +176,11 @@ function cardAlertas(){
   }).join('');
   return '<details class="alertas" id="alertas"'+(state.alertOpen?' open':'')+'><summary><span class="dot"></span><span>'+esc(txt)+'</span></summary><div class="allist">'+lista+'</div></details>';
 }
+var SHARE_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>';
+function btnRecap(t){ return '<button type="button" class="shr" data-recap="'+t+'" aria-label="'+(t === 'equipa' ? 'Partilhar o recap da equipa' : 'Partilhar o meu recap da época')+'" title="Partilhar recap">'+SHARE_SVG+'</button>'; }
 function pgPessoal(){
   var me = ME.atleta, fut = DB.provas.filter(function(p){ return !isPast(p); });
-  var ola = '<div class="ola">' + (me && !me.menor ? '<span class="pfoto" id="pfoto">'+fotoBloco()+'</span>' : '') + '<div><span class="mute">Olá,</span><h1>'+esc(primeiro(me ? me.nome : (ME.perfil.nome_pedido || ME.perfil.email)))+'</h1>'+(me ? '<span class="licline" id="licline"></span>' : '')+'</div></div>';
+  var ola = '<div class="ola">' + (me && !me.menor ? '<span class="pfoto" id="pfoto">'+fotoBloco()+'</span>' : '') + '<div><span class="mute">Olá,</span><h1>'+esc(primeiro(me ? me.nome : (ME.perfil.nome_pedido || ME.perfil.email)))+'</h1>'+(me ? '<span class="licline" id="licline"></span>' : '')+'</div>'+(me ? btnRecap('atleta') : '')+'</div>';
   var season = '<div class="season"><div class="stop"><span><span class="sl">Época</span><span class="sv">'+esc(DB.epoca)+'</span></span>' + (me ? '<button type="button" class="lic-btn" id="licbtn" aria-expanded="false" aria-controls="licpanel">Licenças</button>' : '') + '</div><img src="assets/serra.png" alt="" aria-hidden="true"></div>' + (me ? '<div class="licpanel" id="licpanel" hidden><div class="licchips" id="licchips"></div><form class="form" id="licf"><label for="lfpa">Nº FPA</label><input id="lfpa" inputmode="numeric" autocomplete="off"><label for="latrp">Nº ATRP</label><input id="latrp" inputmode="numeric" autocomplete="off"><button class="btn save" type="submit">Guardar</button><div id="licm"></div></form></div>' : '');
   var out = ola + season + cardAlertas();
   if (!me) return out + '<div class="panel"><h2>Quem és tu na equipa?</h2><p class="mute" style="margin:6px 0 12px">Liga a tua conta ao teu nome para veres os teus resultados.</p><form class="form" id="lf2"><label for="ls">O meu nome</label><select id="ls" required><option value="">A carregar…</option></select>' + formDados('l') + '<button class="btn" type="submit">Ligar</button><div id="lm2"></div></form></div>';
@@ -392,7 +394,7 @@ function pgEquipa(){
   var res = DB.resultados, feitas = past.filter(function(p){ return resOf(p.id).length; }).length;
   var podE = res.filter(function(r){ return r.escalao[0] <= 3; }).length, podG = res.filter(function(r){ return r.geral[0] <= 3; }).length;
   var stats = [[DB.atletas.length,'atletas'],[res.length,'participações'],[feitas,'provas com resultados'],[podE,'pódios de escalão'],[podG,'pódios gerais']].map(function(x){ return '<div class="nm"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>'; }).join('');
-  return '<div class="row"><h1>A equipa</h1></div>' + gold + podio + cardAlertas() +
+  return '<div class="row rowshr"><h1>A equipa</h1>'+btnRecap('equipa')+'</div>' + gold + podio + cardAlertas() +
     '<section aria-label="Números"><h2 class="sec">Números da época</h2><div class="nums">'+stats+'</div></section>' +
     '<section aria-label="Provas da equipa"><div class="tlscroll" id="tls">'+tl+'</div></section>';
 }

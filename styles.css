@@ -544,3 +544,16 @@ details.alertas summary{padding:16px 18px}
 .cf1{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .cf1 input[type=date]{grid-column:1/-1}
 @media(min-width:640px){.cf1{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}.cf1 input[type=date]{grid-column:auto}}
+
+/* v28: recap da época */
+.shr{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex:none}
+.shr:active{transform:scale(.96)}
+.ola .shr{margin-left:auto}
+.rowshr{align-items:center;flex-wrap:nowrap}
+.rwin{z-index:70}
+.rwin .dsheet{display:flex;flex-direction:column;gap:14px}
+.rstrip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 8px;-webkit-overflow-scrolling:touch}
+.rstrip img{width:min(58vw,210px);height:auto;aspect-ratio:9/16;border-radius:14px;scroll-snap-align:center;flex:none;background:#2B2B2B}
+.rload{padding:40px 0;text-align:center;color:var(--mute);font-size:14px}
+.rwin .dact{margin-top:0}
+.rwin .btn{display:inline-flex;align-items:center;gap:8px;justify-content:center}
