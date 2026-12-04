@@ -561,7 +561,7 @@ function route(){
   if (page === 'pessoal' && !ME.atleta) wireLigar();
   if (page === 'pessoal' && ME.atleta) { wireLicencas(); wireFoto(); }
   if (page === 'calendario' && ME.atleta) wireProvas();
-  if (page === 'equipa') { var tls = document.getElementById('tls'), nx = tls && tls.querySelector('.tl.next'); if (nx) tls.scrollLeft = Math.max(0, nx.offsetLeft - tls.offsetLeft - 16); }
+  if (page === 'equipa') { var tls = document.getElementById('tls'), nx = tls && tls.querySelector('.tl.next'); if (nx) tls.scrollLeft = Math.max(0, nx.offsetLeft - tls.offsetLeft - (tls.clientWidth - nx.offsetWidth) / 2); }
   document.querySelectorAll('#dock a').forEach(function(a){ if (a.dataset.nav === nav) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   var t = { pessoal:'Pessoal', equipa:'Equipa', atletas:'Atletas', atleta:'Atleta', calendario:'Calendário', prova:'Prova', 'palavra-passe':'Palavra-passe' }[page];
   document.title = (t ? t + ' · ' : '') + 'Puro Gardunho Trail Team';

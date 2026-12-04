@@ -500,3 +500,9 @@ details.alertas summary{padding:16px 18px}
 .pod2 .gs{font-size:13px;font-weight:600;margin-top:4px;overflow-wrap:anywhere}
 .pod2.prata{background:#D5D9DE;color:#2B3036}
 .pod2.bronze{background:#E0B08A;color:#4A2A12}
+
+.tlscroll .tl.next,.tcol.next .tl{background:#B9500B;color:#fff;border-top-color:#F7A15B}
+.tlscroll .tl.next .d{color:#FFE2C9}
+.tlscroll .tl.next .n,.tlscroll .tl.next .s{color:#fff}
+.tlscroll{scroll-snap-type:x proximity}
+.tlscroll .tl.next{scroll-snap-align:center}
