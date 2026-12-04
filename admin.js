@@ -9,9 +9,10 @@ function shell(active, html){
   document.getElementById('dock').hidden = true;
   document.getElementById('adock').hidden = true;
   document.body.classList.add('is-adm');
-  var o = [['importar','Importar resultados'],['provas','Provas'],['atletas','Atletas'],['contas','Contas'],['social','Redes']];
+  var o = [['importar','Importar resultados'],['provas','Provas'],['atletas','Atletas'],['contas','Contas'],['contabilidade','Contabilidade'],['social','Redes']];
   var nav = '<div class="anav"><label for="asel">Administração</label><select id="asel" class="inp">' + o.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===active?' selected':'')+'>'+x[1]+'</option>'; }).join('') + '<option value="sair">Sair da administração</option></select></div>';
   main.innerHTML = nav + html;
+  wireExports();
   document.getElementById('asel').addEventListener('change', function(){ location.hash = this.value === 'sair' ? '#/pessoal' : '#/admin/' + this.value; });
   document.title = 'Administração · Puro Gardunho';
   window.scrollTo(0,0);
@@ -24,6 +25,46 @@ function driveImg(link){
 }
 function slug(s){ return norm(s).replace(/ /g,'-'); }
 function msg(el, text, ok){ el.innerHTML = '<div class="msg' + (ok ? ' ok' : '') + '" role="status">' + esc(text) + '</div>'; }
+
+/* ---------- exportar: Excel (.xlsx) ou PDF (imprimir) ---------- */
+function exportMenu(){ return '<span class="expw"><button type="button" class="btn ghost small expb" aria-haspopup="true" aria-expanded="false">Exportar ▾</button><span class="expm" hidden><button type="button" data-fmt="xlsx">Excel (.xlsx)</button><button type="button" data-fmt="pdf">PDF / imprimir</button></span></span>'; }
+function wireExports(){
+  Array.prototype.forEach.call(main.querySelectorAll('.expw'), function(w){
+    var b = w.querySelector('.expb'), m = w.querySelector('.expm');
+    b.addEventListener('click', function(e){ e.stopPropagation(); m.hidden = !m.hidden; b.setAttribute('aria-expanded', !m.hidden); });
+    m.addEventListener('click', function(e){
+      var f = e.target.closest('button[data-fmt]'); if (!f) return; m.hidden = true; b.setAttribute('aria-expanded', 'false');
+      var d = A.expData && A.expData(); if (!d) return;
+      if (f.dataset.fmt === 'pdf') imprimirLista(d); else exportarXlsx(d);
+    });
+  });
+}
+document.addEventListener('click', function(){ Array.prototype.forEach.call(document.querySelectorAll('.expm'), function(m){ m.hidden = true; }); });
+function nomeFicheiro(t){ return norm(t).replace(/ /g, '-') + '-' + new Date().toISOString().slice(0, 10); }
+function imprimirLista(d){
+  var w = window.open('', '_blank');
+  if (!w) { window.alert('O browser bloqueou a janela. Permite pop-ups para este site e tenta outra vez.'); return; }
+  var th = d.cab.map(function(h){ return '<th>' + esc(h) + '</th>'; }).join(''), tr = d.linhas.map(function(l){ return '<tr>' + l.map(function(c){ return '<td>' + esc(c == null ? '' : c) + '</td>'; }).join('') + '</tr>'; }).join('');
+  w.document.write('<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><title>' + esc(d.titulo) + '</title><style>body{font:13px Poppins,Arial,sans-serif;color:#1C1C1C;margin:24px}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#666}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:8px 10px;text-align:left;vertical-align:top}th{background:#f3f3f1;font-size:12px}@media print{body{margin:10mm}}</style></head><body><h1>' + esc(d.titulo) + '</h1><p>Puro Gardunho Trail Team · ' + new Date().toLocaleDateString('pt-PT') + '</p><table><thead><tr>' + th + '</tr></thead><tbody>' + tr + '</tbody></table></body></html>');
+  w.document.close(); w.focus(); setTimeout(function(){ w.print(); }, 350);
+}
+function baixar(blob, nome){ var u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = nome; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 1500); }
+function exportarXlsx(d){
+  var nome = nomeFicheiro(d.titulo);
+  function porHtml(){
+    var th = d.cab.map(function(h){ return '<th>' + esc(h) + '</th>'; }).join(''), tr = d.linhas.map(function(l){ return '<tr>' + l.map(function(c){ return '<td>' + esc(c == null ? '' : c) + '</td>'; }).join('') + '</tr>'; }).join('');
+    baixar(new Blob(['﻿<html><head><meta charset="utf-8"></head><body><table><thead><tr>' + th + '</tr></thead><tbody>' + tr + '</tbody></table></body></html>'], { type: 'application/vnd.ms-excel' }), nome + '.xls');
+  }
+  function gerar(){
+    var ws = XLSX.utils.aoa_to_sheet([d.cab].concat(d.linhas.map(function(l){ return l.map(function(c){ return c == null ? '' : c; }); })));
+    ws['!cols'] = d.cab.map(function(h, i){ var m = String(h).length; d.linhas.forEach(function(l){ m = Math.max(m, String(l[i] == null ? '' : l[i]).length); }); return { wch: Math.min(48, m + 2) }; });
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, d.titulo.slice(0, 28).replace(/[\\\/\?\*\[\]:]/g, ' '));
+    XLSX.writeFile(wb, nome + '.xlsx');
+  }
+  if (window.XLSX) return gerar();
+  var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  s.onload = function(){ try { gerar(); } catch (e) { porHtml(); } }; s.onerror = porHtml; document.head.appendChild(s);
+}
 function opts(list, sel){ return list.map(function(o){ return '<option value="'+esc(o[0])+'"'+(o[0]===sel?' selected':'')+'>'+esc(o[1])+'</option>'; }).join(''); }
 function after(p){ return p.then(function(r){ if (r && r.error) throw r.error; return r; }); }
 var VERT = ['Mini','Sprint','Trail','Ultra','Endurance','Endurance XL','Backyard','Outra'];
@@ -67,9 +108,10 @@ function pgContas(){
         '<select class="inp c-at" aria-label="Atleta">'+optsA+'</select>' +
         '<select class="inp c-pa" aria-label="Papel"'+(eu?' disabled':'')+'><option value="atleta"'+(p.papel==='atleta'?' selected':'')+'>Atleta</option><option value="admin"'+(p.papel==='admin'?' selected':'')+'>Administrador</option></select>' +
         '<select class="inp c-es" aria-label="Estado"'+(eu?' disabled':'')+'>' + [['pendente','Pendente'],['ativo','Ativo'],['recusado','Recusado']].map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===p.estado?' selected':'')+'>'+o[1]+'</option>'; }).join('') + '</select>' +
-        '<button class="btn small c-ok" type="button">Guardar</button></div>';
+        '<button class="btn save small c-ok" type="button">Guardar</button></div>';
     }
-    shell('contas', '<div class="row"><h1>Contas</h1><span class="mute">' + pend.length + ' à espera de aprovação</span></div>' +
+    A.expData = function(){ return { titulo: 'Contas da app', cab: ['Email','Nome pedido','Atleta','Papel','Estado'], linhas: ps.map(function(p){ var x = p.atleta_id ? atleta(p.atleta_id) : null; return [p.email, p.nome_pedido, x ? x.nome : '', p.papel, p.estado]; }) }; };
+    shell('contas', '<div class="row"><h1>Contas</h1><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="mute">' + pend.length + ' à espera de aprovação</span>' + exportMenu() + '</span></div>' +
       '<div class="panel"><h2>À espera de aprovação</h2><div class="contas">' + (pend.length ? pend.map(linha).join('') : '<span class="mute">Nenhuma conta pendente.</span>') + '</div>' +
       '<p class="note">Cada pessoa escolhe o seu nome ao criar a conta. Confirma que é mesmo ela, passa o estado a Ativo e guarda. Só então vê a app.</p></div>' +
       '<div class="panel"><h2>Contas existentes</h2><div class="contas">' + (resto.length ? resto.map(linha).join('') : '<span class="mute">Ainda sem contas aprovadas.</span>') + '</div><div id="cm"></div></div>');
@@ -231,7 +273,7 @@ function cardParse(texts){
     document.getElementById('iv').innerHTML = '<table class="res"><thead><tr><th>Atleta</th><th>Tempo</th><th>Geral</th><th>Género</th><th>Escalão</th><th>Estado</th></tr></thead><tbody>' +
       parsed.map(function(r){ return '<tr><td><b>' + esc(r.at ? r.at.nome : r.raw) + '</b></td><td class="t">' + esc(r.tempo) + '</td><td>' + (r.g[0] ? r.g[0] + '/' + (r.g[1] || '?') : '?') + '</td><td>' + (r.q[0] ? r.q[0] + '/' + (r.q[1] || '?') : '-') + '</td><td>' + (r.e[0] ? r.e[0] + '/' + (r.e[1] || '?') + ' ' + esc(r.escn) : '-') + '</td><td>' + (r.ok ? 'Pronto' : '<span class="warn">' + (r.at ? 'Falta ' + r.falta : 'Atleta não encontrado') + '</span>') + '</td></tr>'; }).join('') +
       '</tbody></table><div id="im" style="margin:12px 0"></div>' +
-      (parsed.length ? '<button class="btn" id="is">Gravar ' + plural(parsed.length - bad, 'resultado', 'resultados') + '</button>' : '') +
+      (parsed.length ? '<button class="btn save" id="is">Gravar ' + plural(parsed.length - bad, 'resultado', 'resultados') + '</button>' : '') +
       (bad ? '<p class="note">As linhas com aviso não são gravadas. Acrescenta primeiro o atleta em "Atletas" ou corrige o nome.</p>' : '');
     var is = document.getElementById('is');
     if (is) is.addEventListener('click', save);
@@ -257,7 +299,8 @@ function pgProvas(sub){
     var dm = dmy(p.data);
     return '<a href="#/admin/provas/' + p.id + '"><span><b>' + esc(p.nome) + '</b><br><span class="mute" style="font-size:13px">' + dm.d + ' ' + dm.m + ' · ' + esc(p.local) + ' · ' + esc(p.distancias.map(function(d){ return d.dist; }).join(', ')) + '</span></span><span class="mute">Editar</span></a>';
   }).join('');
-  shell('provas', '<div class="row"><h1>Provas</h1><span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost small" href="#/admin/pass">Mudar palavra-passe</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div><div class="grid2">' +
+  A.expData = function(){ return { titulo: 'Provas da época', cab: ['Data','Prova','Local','Tipo','Distâncias','Inscritos'], linhas: DB.provas.map(function(p){ return [p.data, p.nome, p.local, p.tipo, p.distancias.map(function(d){ return d.dist; }).join(', '), p.distancias.reduce(function(n, d){ return n + d.inscritos.length; }, 0)]; }) }; };
+  shell('provas', '<div class="row"><h1>Provas</h1><span style="display:flex;gap:8px;flex-wrap:wrap">' + exportMenu() + '<a class="btn ghost small" href="#/admin/pass">Mudar palavra-passe</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div><div class="grid2">' +
     '<div class="panel form"><h2>Nova prova</h2><label for="nd">Data</label><input id="nd" type="date"><label for="nn">Nome</label><input id="nn"><label for="nl">Localidade</label><input id="nl">' +
     '<label for="nt">Tipo</label><select id="nt">' + opts(TIPOS) + '</select>' +
     distBuilder('nds', 'Distâncias') + '<button class="btn" id="nb">Criar prova</button><div id="nm"></div></div>' +
@@ -288,11 +331,12 @@ function pgProvaEdit(id){
       '<div><label>Total equipas</label><input class="inp" type="number" min="1" data-ct="' + d._id + '" value="' + ((d.coletiva || {}).total || '') + '"></div></div>' +
       '<div style="max-height:300px;overflow:auto">' + rows + '</div></div>';
   }).join('');
-  shell('provas', '<div class="row"><div><span class="mute">' + dmy(p.data).d + ' ' + dmy(p.data).m + ' · ' + esc(p.local) + '</span><h1>' + esc(p.nome) + '</h1></div><a class="btn ghost small" href="#/admin/provas">Voltar</a></div>' +
+  A.expData = function(){ var L = []; p.distancias.forEach(function(d){ [['Inscrito', d.inscritos], ['Interessado', d.interessados], ['Ausente', d.ausentes || []]].forEach(function(g){ g[1].forEach(function(i){ var x = atleta(i); L.push([d.dist, x ? x.nome : i, g[0]]); }); }); }); return { titulo: p.nome + ' · inscritos', cab: ['Distância','Atleta','Estado'], linhas: L }; };
+  shell('provas', '<div class="row"><div><span class="mute">' + dmy(p.data).d + ' ' + dmy(p.data).m + ' · ' + esc(p.local) + '</span><h1>' + esc(p.nome) + '</h1></div><span style="display:flex;gap:8px;flex-wrap:wrap">' + exportMenu() + '<a class="btn ghost small" href="#/admin/provas">Voltar</a></span></div>' +
     '<div class="panel form"><label for="pf">Pasta de fotos (Google Drive)</label><input id="pf" value="' + esc(p.fotos || '') + '" placeholder="https://drive.google.com/drive/folders/...">' +
     '<label for="pt">Tipo</label><select id="pt">' + opts(TIPOS, p.tipo === 'Trail' ? 'Trail' : 'Atletismo') + '</select>' +
     distBuilder('pd', 'Acrescentar distâncias') + '</div>' +
-    '<div class="dists">' + blocks + '</div><div id="pm"></div><button class="btn" id="ps">Gravar alterações</button>');
+    '<div class="dists">' + blocks + '</div><div id="pm"></div><button class="btn save" id="ps">Gravar alterações</button>');
   wireBuilder('pd');
   document.getElementById('ps').addEventListener('click', function(){
     var sb = sbClient(), pm = document.getElementById('pm'), jobs = [];
@@ -322,7 +366,8 @@ function pgAtletasAdm(sub){
   if (sub === 'ficha') return pgFicha();
   if (sub) return pgAtletaEdit(sub);
   var list = DB.atletas.map(function(a){ return '<a href="#/admin/atletas/' + a.id + '"><span><b>' + esc(a.nome) + '</b> <span class="mute">' + esc(a.escalao || '') + (a.menor ? ' · menor (iniciais)' : '') + '</span></span><span class="mute">Editar</span></a>'; }).join('');
-  shell('atletas', '<div class="row"><h1>Atletas</h1><span style="display:flex;gap:8px"><a class="btn small" href="#/admin/atletas/ficha">Ficha da equipa (DN, CC, NIF)</a><a class="btn ghost small" href="#/admin/pass">Mudar palavra-passe</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div><div class="grid2">' +
+  A.expData = function(){ return { titulo: 'Atletas da equipa', cab: ['Nome','Sexo','Escalão','Menor'], linhas: DB.atletas.map(function(x){ return [x.nome, x.sexo, x.escalao, x.menor ? 'Sim' : '']; }) }; };
+  shell('atletas', '<div class="row"><h1>Atletas</h1><span style="display:flex;gap:8px;flex-wrap:wrap">' + exportMenu() + '<a class="btn small" href="#/admin/atletas/ficha">Ficha da equipa (DN, CC, NIF)</a><a class="btn ghost small" href="#/admin/pass">Mudar palavra-passe</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div><div class="grid2">' +
     '<div class="panel form"><h2>Novo atleta</h2><label for="an">Nome (menores: só iniciais)</label><input id="an"><label for="as">Sexo</label><select id="as">' + opts([['M','Masculino'],['F','Feminino']]) + '</select>' +
     '<label for="ae">Escalão</label><input id="ae" placeholder="M40"><label><input type="checkbox" id="am" style="min-height:0;width:auto"> Menor de idade</label>' +
     '<p class="note">Dados privados (só administradores, não aparecem no site)</p><label for="adn">Data de nascimento</label><input id="adn" type="date"><label for="acc">Cartão de Cidadão</label><input id="acc"><label for="anf">NIF</label><input id="anf" inputmode="numeric">' +
@@ -346,7 +391,7 @@ function pgAtletaEdit(id){
     '<div class="panel form"><div class="row"><h2>Dados privados</h2><button class="btn ghost small" id="tog" type="button">Mostrar</button></div><p class="note">Só administradores. Não aparecem no site.</p>' +
     '<label for="dn">Data de nascimento</label><input id="dn" type="password" class="masked"><label for="cc">Cartão de Cidadão</label><input id="cc" type="password" class="masked">' +
     '<label for="nf">NIF</label><input id="nf" type="password" class="masked"><label for="lc">Licença FPA</label><input id="lc" type="password" class="masked"><label for="ct2">Contacto</label><input id="ct2" type="password" class="masked"></div></div>' +
-    '<div id="em2"></div><button class="btn" id="es">Gravar</button>');
+    '<div id="em2"></div><button class="btn save" id="es">Gravar</button>');
   var prev = function(){ var u = driveImg(document.getElementById('ef').value.trim()); document.getElementById('efp').innerHTML = u ? '<img src="' + esc(u) + '" alt="Pré-visualização da foto" style="width:140px;height:140px;object-fit:cover;border-radius:50%">' : ''; };
   document.getElementById('ef').addEventListener('change', prev); prev();
   var F = ['dn','cc','nf','lc','ct2'];
@@ -364,7 +409,8 @@ function pgAtletaEdit(id){
 }
 
 function pgFicha(){
-  shell('atletas', '<div class="row"><h1>Ficha da equipa</h1><span style="display:flex;gap:8px"><button class="btn small" id="fg" type="button">Gravar alterações</button><button class="btn ghost small" id="fx" type="button">Exportar (CSV)</button><a class="btn ghost small" href="#/admin/atletas">Voltar</a></span></div>' +
+  A.expData = function(){ var nomes = {}; DB.atletas.forEach(function(x){ nomes[x.id] = x.nome; }); var ft = document.getElementById('ft'); return { titulo: 'Ficha da equipa', cab: ['Atleta','Escalão','Data de nascimento','Cartão de Cidadão','NIF','Nº FPA','Nº ATRP','Contacto'], linhas: Array.prototype.map.call(ft.querySelectorAll('tbody tr'), function(tr){ var o = {}; tr.querySelectorAll('[data-k]').forEach(function(i){ o[i.dataset.k] = i.value.trim(); }); return [nomes[tr.dataset.a], o.escalao, o.data_nasc, o.cc, o.nif, o.licenca, o.atrp, o.contacto]; }) }; };
+  shell('atletas', '<div class="row"><h1>Ficha da equipa</h1><span style="display:flex;gap:8px"><button class="btn save small" id="fg" type="button">Gravar alterações</button>' + exportMenu() + '<a class="btn ghost small" href="#/admin/atletas">Voltar</a></span></div>' +
     '<p class="note">Escreve diretamente nas células e carrega em Gravar alterações. Só administradores com sessão iniciada veem esta página.</p><div id="fm"></div><div class="panel" style="overflow:auto"><div id="ft">A carregar…</div></div>');
   var H = ['Atleta','Escalão','Data de nascimento','Cartão de Cidadão','NIF','Nº FPA','Nº ATRP','Contacto'];
   var K = ['data_nasc','cc','nif','licenca','atrp','contacto'];
@@ -388,13 +434,6 @@ function pgFicha(){
       })).then(function(){ return loadData(); }).then(function(d){ DB = d; ft.querySelectorAll('tr[data-mud]').forEach(function(tr){ delete tr.dataset.mud; }); msg(fm, mud.length + (mud.length === 1 ? ' atleta atualizado.' : ' atletas atualizados.'), true); })
         .catch(function(err){ msg(fm, 'Não foi possível gravar: ' + (err.message || err)); });
     };
-    document.getElementById('fx').onclick = function(){
-      var q = function(v){ return '"' + String(v == null ? '' : v).replace(/"/g,'""') + '"'; };
-      var nomes = {}; DB.atletas.forEach(function(a){ nomes[a.id] = a.nome; });
-      var csv = '﻿' + [H].concat(linhas().map(function(l){ return [nomes[l.id], l.escalao, l.data_nasc, l.cc, l.nif, l.licenca, l.atrp, l.contacto]; })).map(function(x){ return x.map(q).join(';'); }).join('\r\n');
-      var u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      var l = document.createElement('a'); l.href = u; l.download = 'ficha-puro-gardunho.csv'; l.click(); URL.revokeObjectURL(u);
-    };
   });
 }
 
@@ -407,7 +446,7 @@ function pgSocial(){
     '<div class="panel form"><h2>Nova publicação</h2><label for="sp">Prova</label><select id="sp">' + opts(provasOpts) + '</select>' +
     '<label for="sr">Onde</label><select id="sr">' + opts([['Instagram e Facebook','Instagram e Facebook'],['Instagram · story','Instagram · story'],['Facebook','Facebook']]) + '</select>' +
     '<label for="sti">Título</label><input id="sti"><label for="si">Imagem (link do ficheiro no Google Drive)</label><input id="si" placeholder="https://drive.google.com/file/d/..."><div id="sip"></div>' +
-    '<label for="sl">Legenda</label><textarea id="sl" style="font-family:inherit;font-size:14px"></textarea><button class="btn" id="sb">Guardar cartão</button><div id="sm"></div></div>' +
+    '<label for="sl">Legenda</label><textarea id="sl" style="font-family:inherit;font-size:14px"></textarea><button class="btn save" id="sb">Guardar cartão</button><div id="sm"></div></div>' +
     '<div><h2 style="margin-bottom:10px">Publicações preparadas</h2><div class="grid3" id="sposts"><p class="mute">A carregar…</p></div></div></div>');
   var si = document.getElementById('si');
   si.addEventListener('change', function(){ var u = driveImg(si.value.trim()); document.getElementById('sip').innerHTML = u ? '<img src="' + esc(u) + '" alt="Pré-visualização da imagem" style="width:100%;height:120px;object-fit:cover;border-radius:10px">' : ''; });
@@ -433,14 +472,84 @@ function pgSocial(){
 }
 
 /* ---------- definir palavra-passe (convite ou recuperação) ---------- */
+/* ---------- contabilidade: entradas e saídas ---------- */
+var CT = { mes: null, rows: [], edit: null };
+function eur(n){ return Number(n).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; }
+function dpt(iso){ var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+var MESES_L = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+function mesNome(k){ return MESES_L[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4); }
+function pgContab(){
+  sbClient().from('movimentos').select('*').order('data').order('id').then(function(r){
+    if (r.error) return shell('contabilidade', '<div class="panel empty"><b>Não foi possível ler a contabilidade</b><span class="mute">' + esc(r.error.message) + '. Confirma que correste o ficheiro 05_contabilidade.sql.</span></div>');
+    CT.rows = r.data || []; CT.edit = null;
+    var hoje = new Date().toISOString().slice(0, 7);
+    if (CT.mes === null) CT.mes = hoje;
+    desenharContab();
+  });
+}
+function desenharContab(){
+  var run = 0, saldo = {}, meses = [];
+  CT.rows.forEach(function(m){ run += (m.tipo === 'entrada' ? 1 : -1) * Number(m.valor); saldo[m.id] = run; var k = m.data.slice(0, 7); if (meses.indexOf(k) < 0) meses.push(k); });
+  var hoje = new Date().toISOString().slice(0, 7); if (meses.indexOf(hoje) < 0) meses.push(hoje);
+  meses.sort().reverse();
+  var vis = CT.rows.filter(function(m){ return CT.mes === 'tudo' || m.data.slice(0, 7) === CT.mes; });
+  var ent = 0, sai = 0; vis.forEach(function(m){ if (m.tipo === 'entrada') ent += Number(m.valor); else sai += Number(m.valor); });
+  var sobra = CT.mes === 'tudo' ? ent - sai : saldo[vis.length ? vis[vis.length - 1].id : 0];
+  if (CT.mes !== 'tudo') { var antes = 0; CT.rows.forEach(function(m){ if (m.data.slice(0, 7) < CT.mes) antes += (m.tipo === 'entrada' ? 1 : -1) * Number(m.valor); }); sobra = antes + ent - sai; }
+  var chips = meses.slice(0, 8).map(function(k){ return '<button type="button" class="mchip" data-mes="' + k + '" aria-pressed="' + (CT.mes === k) + '">' + mesNome(k) + '</button>'; }).join('') + '<button type="button" class="mchip" data-mes="tudo" aria-pressed="' + (CT.mes === 'tudo') + '">Tudo</button>';
+  function formLinha(m){
+    var novo = !m, tp = novo ? 'entrada' : m.tipo;
+    return '<form class="cform" id="cf" data-id="' + (novo ? '' : m.id) + '"><div class="cf1"><input class="inp" type="date" id="cd" required value="' + (novo ? new Date().toISOString().slice(0, 10) : m.data) + '" aria-label="Data">' +
+      '<select class="inp tp ' + (tp === 'entrada' ? 'tp-in' : 'tp-out') + '" id="ct" aria-label="Tipo"><option value="entrada"' + (tp === 'entrada' ? ' selected' : '') + '>Entrada</option><option value="saida"' + (tp === 'saida' ? ' selected' : '') + '>Saída</option></select>' +
+      '<input class="inp" id="cv" inputmode="decimal" required placeholder="0,00" aria-label="Valor em euros" value="' + (novo ? '' : String(m.valor).replace('.', ',')) + '"></div>' +
+      '<input class="inp" id="cx" required maxlength="200" placeholder="Descrição (ex.: quotas, material, inscrições)" aria-label="Descrição" value="' + (novo ? '' : esc(m.descricao)) + '">' +
+      '<div class="cf2"><button class="btn save small" type="submit">Guardar</button><button class="btn ghost small" type="button" id="cc">Cancelar</button>' + (novo ? '' : '<button class="btn danger small" type="button" id="ca">Apagar</button>') + '</div><div id="cm"></div></form>';
+  }
+  var linhas = vis.map(function(m){
+    if (CT.edit === m.id) return formLinha(m);
+    var sg = m.tipo === 'entrada' ? '+' : '−';
+    return '<button type="button" class="crow" data-edit="' + m.id + '" aria-label="Editar movimento de ' + dpt(m.data) + '"><span class="c-d">' + dpt(m.data).slice(0, 5) + '<i>/' + m.data.slice(0, 4) + '</i></span><span class="c-x">' + esc(m.descricao) + '</span><span class="c-v ' + (m.tipo === 'entrada' ? 'v-in' : 'v-out') + '">' + sg + eur(m.valor).replace(' €', '') + '</span><span class="c-s">' + eur(saldo[m.id]).replace(' €', '') + '</span></button>';
+  }).join('');
+  A.expData = function(){ return { titulo: 'Contabilidade · ' + (CT.mes === 'tudo' ? 'tudo' : mesNome(CT.mes)), cab: ['Data','Descrição','Tipo','Valor (€)','Saldo (€)'], linhas: vis.map(function(m){ return [dpt(m.data), m.descricao, m.tipo === 'entrada' ? 'Entrada' : 'Saída', (m.tipo === 'entrada' ? 1 : -1) * Number(m.valor), Math.round(saldo[m.id] * 100) / 100]; }) }; };
+  shell('contabilidade', '<div class="row"><h1>Contabilidade</h1>' + exportMenu() + '</div>' +
+    '<div class="ctot"><div class="t-e"><span>Entradas</span><b>' + eur(ent) + '</b></div><div class="t-s"><span>Saídas</span><b>' + eur(sai) + '</b></div><div class="t-b"><span>Saldo</span><b>' + eur(sobra) + '</b></div></div>' +
+    '<div class="mchips" role="group" aria-label="Período">' + chips + '</div>' +
+    '<div class="panel ctab"><div class="chead"><span>Data</span><span>Descrição</span><span>Valor</span><span>Saldo</span></div>' + (linhas || (CT.edit === 'novo' ? '' : '<p class="mute" style="padding:14px 4px">Sem movimentos neste período.</p>')) + (CT.edit === 'novo' ? formLinha(null) : '') +
+    (CT.edit === 'novo' ? '' : '<button type="button" class="cadd" id="cadd">+ Adicionar linha</button>') + '</div>' +
+    '<p class="note">O saldo é acumulado desde o primeiro movimento. Toca numa linha para a editar ou apagar.</p>');
+  var q = function(s){ return main.querySelector(s); };
+  main.querySelectorAll('.mchip').forEach(function(b){ b.onclick = function(){ CT.mes = b.dataset.mes; CT.edit = null; desenharContab(); }; });
+  main.querySelectorAll('.crow').forEach(function(b){ b.onclick = function(){ CT.edit = +b.dataset.edit; desenharContab(); var i = q('#cx'); if (i) i.focus(); }; });
+  if (q('#cadd')) q('#cadd').onclick = function(){ CT.edit = 'novo'; desenharContab(); var i = q('#cx'); if (i) i.focus(); };
+  var f = q('#cf'); if (!f) return;
+  q('#ct').onchange = function(){ this.className = 'inp tp ' + (this.value === 'entrada' ? 'tp-in' : 'tp-out'); };
+  q('#cc').onclick = function(){ CT.edit = null; desenharContab(); };
+  var ap = q('#ca'); if (ap) ap.onclick = function(){
+    if (!ap.dataset.ok) { ap.dataset.ok = '1'; ap.textContent = 'Confirmar apagar'; return; }
+    after(sbClient().from('movimentos').delete().eq('id', +f.dataset.id)).then(function(){ CT.edit = null; pgContab(); }).catch(function(e){ msg(q('#cm'), 'Não foi possível apagar: ' + (e.message || e)); });
+  };
+  f.onsubmit = function(e){
+    e.preventDefault();
+    var v = parseFloat(q('#cv').value.replace(/\s/g, '').replace(',', '.')), m = q('#cm');
+    if (!(v > 0)) return msg(m, 'Escreve um valor maior que zero.');
+    var o = { data: q('#cd').value, tipo: q('#ct').value, valor: Math.round(v * 100) / 100, descricao: q('#cx').value.trim() };
+    if (!o.descricao) return msg(m, 'Escreve a descrição.');
+    var sb = sbClient(), id = f.dataset.id;
+    after(id ? sb.from('movimentos').update(o).eq('id', +id) : sb.from('movimentos').insert(o))
+      .then(function(){ if (CT.mes !== 'tudo') CT.mes = o.data.slice(0, 7); CT.edit = null; pgContab(); })
+      .catch(function(err){ msg(m, 'Não foi possível guardar: ' + (err.message || err)); });
+  };
+}
+
 A.route = function(parts){
-  session = SESSION;
+  session = SESSION; A.expData = null;
   var page = parts[0] || '';
   if (page === 'sair') return sair();
   if (page === 'pass') { location.hash = '#/palavra-passe'; return; }
   if (page === 'provas') return pgProvas(parts[1]);
   if (page === 'atletas') return pgAtletasAdm(parts[1]);
   if (page === 'contas') return pgContas();
+  if (page === 'contabilidade') return pgContab();
   if (page === 'social') return pgSocial();
   return pgImportar();
 };

@@ -132,7 +132,7 @@ function formDados(idp){
 function lerDados(idp){ return { dn: document.getElementById(idp+'dn').value || null, c: document.getElementById(idp+'cc').value.trim(), n: document.getElementById(idp+'nf').value.trim() }; }
 function guardarDados(idp){ var d = lerDados(idp); return sbClient().rpc('pg_guardar_meus_dados', { dn: d.dn, c: d.c, n: d.n }); }
 function pgMeusDados(){
-  return '<div class="panel authpanel"><h1 style="font-size:28px">Os meus dados</h1><form class="form" id="mdf" style="margin-top:16px">' + formDados('m') + '<button class="btn" type="submit">Guardar</button><div id="mdm"></div></form></div>';
+  return '<div class="panel authpanel"><h1 style="font-size:28px">Os meus dados</h1><form class="form" id="mdf" style="margin-top:16px">' + formDados('m') + '<button class="btn save" type="submit">Guardar</button><div id="mdm"></div></form></div>';
 }
 function wireMeusDados(){
   var sb = sbClient();
@@ -147,7 +147,7 @@ function wireMeusDados(){
 function pgPalavraPasse(){
   return '<div class="panel authpanel"><h1 style="font-size:28px">Palavra-passe</h1>' +
     '<form class="form" id="sf" style="margin-top:16px"><label for="p1">Nova palavra-passe (mínimo 8 caracteres)</label><input id="p1" type="password" minlength="8" autocomplete="new-password" required>' +
-    '<label for="p2">Repetir</label><input id="p2" type="password" minlength="8" autocomplete="new-password" required><button class="btn" type="submit">Guardar</button><div id="sfm"></div></form></div>';
+    '<label for="p2">Repetir</label><input id="p2" type="password" minlength="8" autocomplete="new-password" required><button class="btn save" type="submit">Guardar</button><div id="sfm"></div></form></div>';
 }
 function wirePalavraPasse(){
   document.getElementById('sf').addEventListener('submit', function(e){
@@ -179,7 +179,7 @@ function cardAlertas(){
 function pgPessoal(){
   var me = ME.atleta, fut = DB.provas.filter(function(p){ return !isPast(p); });
   var ola = '<div class="ola">' + (me && !me.menor ? '<span class="pfoto" id="pfoto">'+fotoBloco()+'</span>' : '') + '<div><span class="mute">Olá,</span><h1>'+esc(primeiro(me ? me.nome : (ME.perfil.nome_pedido || ME.perfil.email)))+'</h1>'+(me ? '<span class="licline" id="licline"></span>' : '')+'</div></div>';
-  var season = '<div class="season"><div class="stop"><span><span class="sl">Época</span><span class="sv">'+esc(DB.epoca)+'</span></span>' + (me ? '<button type="button" class="lic-btn" id="licbtn" aria-expanded="false" aria-controls="licpanel">Licenças</button>' : '') + '</div><img src="assets/serra.png" alt="" aria-hidden="true"></div>' + (me ? '<div class="licpanel" id="licpanel" hidden><div class="licchips" id="licchips"></div><form class="form" id="licf"><label for="lfpa">Nº FPA</label><input id="lfpa" inputmode="numeric" autocomplete="off"><label for="latrp">Nº ATRP</label><input id="latrp" inputmode="numeric" autocomplete="off"><button class="btn" type="submit">Guardar</button><div id="licm"></div></form></div>' : '');
+  var season = '<div class="season"><div class="stop"><span><span class="sl">Época</span><span class="sv">'+esc(DB.epoca)+'</span></span>' + (me ? '<button type="button" class="lic-btn" id="licbtn" aria-expanded="false" aria-controls="licpanel">Licenças</button>' : '') + '</div><img src="assets/serra.png" alt="" aria-hidden="true"></div>' + (me ? '<div class="licpanel" id="licpanel" hidden><div class="licchips" id="licchips"></div><form class="form" id="licf"><label for="lfpa">Nº FPA</label><input id="lfpa" inputmode="numeric" autocomplete="off"><label for="latrp">Nº ATRP</label><input id="latrp" inputmode="numeric" autocomplete="off"><button class="btn save" type="submit">Guardar</button><div id="licm"></div></form></div>' : '');
   var out = ola + season + cardAlertas();
   if (!me) return out + '<div class="panel"><h2>Quem és tu na equipa?</h2><p class="mute" style="margin:6px 0 12px">Liga a tua conta ao teu nome para veres os teus resultados.</p><form class="form" id="lf2"><label for="ls">O meu nome</label><select id="ls" required><option value="">A carregar…</option></select>' + formDados('l') + '<button class="btn" type="submit">Ligar</button><div id="lm2"></div></form></div>';
   var rs = DB.resultados.filter(function(r){ return r.atleta === me.id; }).sort(function(x,y){ return prova(x.prova).data < prova(y.prova).data ? -1 : 1; });
