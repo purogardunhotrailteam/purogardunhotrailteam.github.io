@@ -494,7 +494,7 @@ function pgProva(id){
     return '<section class="panel"><div class="row"><h2>'+esc(d.dist)+'</h2><span class="note">Mínimo '+d.min+' para a classificação coletiva</span></div><p>'+stat+'</p><div class="people">'+(ppl || '<span class="mute">Ainda ninguém nesta distância.</span>')+'</div></section>';
   }).join('');
   if (pastP && !rs.length) blocks = '<div class="panel empty"><b>Resultados por importar</b><span class="mute">Ainda não foram carregados os resultados desta prova.</span></div>';
-  var fotos = p.fotos ? '<a class="btn ghost" href="'+esc(p.fotos)+'" target="_blank" rel="noopener">Ver as fotos da prova</a>' : '';
+  var fotos = (p.fotos && /^https?:\/\//i.test(p.fotos)) ? '<a class="btn ghost" href="'+esc(p.fotos)+'" target="_blank" rel="noopener">Ver as fotos da prova</a>' : '';
   return head + '<div class="dists">'+blocks+'</div>' + fotos + (pastP && rs.length ? '<p class="note">Clica num nome para ver os percentis na página do atleta.</p>' : '');
 }
 function pgNotFound(){ return '<div class="empty"><h1>Página não encontrada</h1><a class="btn" href="#/pessoal">Voltar à época</a></div>'; }
