@@ -108,12 +108,12 @@ function pgEspera(estado){
       var lista = (r.data || []);
       authShell('<div class="authbox"><h1 style="font-size:26px">Quem és tu na equipa?</h1><p>Escolhe o teu nome no plantel. Um administrador confirma e abre-te o acesso.</p>' +
         '<form class="form" id="ef"><label for="es">O meu nome</label><select id="es" required><option value="">Escolher…</option>' + lista.map(function(x){ return '<option value="'+esc(x.id)+'">'+esc(x.nome)+'</option>'; }).join('') + '</select>' +
-        formDados('e') + '<button class="btn" type="submit">Pedir acesso</button><div id="em"></div></form>' +
+        '<p class="note">Os teus dados pessoais (data de nascimento, CC e NIF) só são pedidos depois de o acesso ser aprovado.</p><button class="btn" type="submit">Pedir acesso</button><div id="em"></div></form>' +
         '<button class="btn ghost small" id="aouro" type="button">Não estou na lista</button></div>');
       document.getElementById('ef').addEventListener('submit', function(e){
         e.preventDefault(); var v = document.getElementById('es').value; if (!v) return;
         sb.rpc('pg_escolher_atleta', { a: v }).then(function(r2){ if (r2.error) return amsg(document.getElementById('em'), 'Não foi possível: ' + r2.error.message); if (ME_PERFIL) ME_PERFIL.atleta_pedido = v;
-          return guardarDados('e').then(function(r3){ if (r3.error) return amsg(document.getElementById('em'), 'Nome guardado, mas os dados não: ' + r3.error.message); espera((lista.find(function(x){ return x.id === v; }) || {}).nome); }); });
+          espera((lista.find(function(x){ return x.id === v; }) || {}).nome); });
       });
       document.getElementById('aouro').addEventListener('click', function(){ espera(''); });
     });
@@ -182,7 +182,7 @@ function pgPessoal(){
   var me = ME.atleta, fut = DB.provas.filter(function(p){ return !isPast(p); });
   var ola = '<div class="ola">' + (me && !me.menor ? '<span class="pfoto" id="pfoto">'+fotoBloco()+'</span>' : '') + '<div><span class="mute">Olá,</span><h1>'+esc(primeiro(me ? me.nome : (ME.perfil.nome_pedido || ME.perfil.email)))+'</h1>'+(me ? '<span class="licline" id="licline"></span>' : '')+'</div>'+(me ? btnRecap('atleta') : '')+'</div>';
   var season = '<div class="season"><div class="stop"><span><span class="sl">Época</span><span class="sv">'+esc(DB.epoca)+'</span></span>' + (me ? '<button type="button" class="lic-btn" id="licbtn" aria-expanded="false" aria-controls="licpanel">Licenças</button>' : '') + '</div><img src="assets/serra.png" alt="" aria-hidden="true"></div>' + (me ? '<div class="licpanel" id="licpanel" hidden><div class="licchips" id="licchips"></div><form class="form" id="licf"><label for="lfpa">Nº FPA</label><input id="lfpa" inputmode="numeric" autocomplete="off"><label for="latrp">Nº ATRP</label><input id="latrp" inputmode="numeric" autocomplete="off"><button class="btn save" type="submit">Guardar</button><div id="licm"></div></form></div>' : '');
-  var out = ola + season + cardAlertas();
+  var out = ola + season + (me ? '<div id="dadosaviso"></div>' : '') + cardAlertas();
   if (!me) return out + '<div class="panel"><h2>Quem és tu na equipa?</h2><p class="mute" style="margin:6px 0 12px">Liga a tua conta ao teu nome para veres os teus resultados.</p><form class="form" id="lf2"><label for="ls">O meu nome</label><select id="ls" required><option value="">A carregar…</option></select>' + formDados('l') + '<button class="btn" type="submit">Ligar</button><div id="lm2"></div></form></div>';
   var rs = DB.resultados.filter(function(r){ return r.atleta === me.id; }).sort(function(x,y){ return prova(x.prova).data < prova(y.prova).data ? -1 : 1; });
   if (!rs.length) return out + '<div class="panel empty"><b>Ainda sem resultados nesta época</b><span class="mute">Quando as provas forem importadas, aparecem aqui.</span></div>';
@@ -350,7 +350,9 @@ document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && stat
 function wireLicencas(){
   var sb = sbClient(), btn = document.getElementById('licbtn'), pn = document.getElementById('licpanel'); if (!btn) return;
   function chips(f, t){ var ll = document.getElementById('licline'); if (ll) ll.innerHTML = (f ? '<span>FPA <b>'+esc(f)+'</b></span>' : '') + (t ? '<span>ATRP <b>'+esc(t)+'</b></span>' : ''); document.getElementById('licchips').innerHTML = (f ? '<span class="chip">FPA '+esc(f)+'</span>' : '') + (t ? '<span class="chip">ATRP '+esc(t)+'</span>' : ''); btn.textContent = (f || t) ? 'Licenças ✓' : 'Licenças'; }
-  sb.rpc('pg_meus_dados').then(function(r){ var d = (r.data || [])[0]; if (!d) return; document.getElementById('lfpa').value = d.fpa || ''; document.getElementById('latrp').value = d.atrp || ''; chips(d.fpa, d.atrp); });
+  sb.rpc('pg_meus_dados').then(function(r){ var d = (r.data || [])[0], av = document.getElementById('dadosaviso');
+    if (av && (!d || !d.data_nasc || !d.cc || !d.nif)) av.innerHTML = '<a class="panel" href="#/meus-dados" style="display:block;text-decoration:none;color:inherit;border-left:4px solid var(--orange)"><b>Completa os teus dados</b><br><span class="mute">Data de nascimento, CC e NIF para as inscrições em provas e seguro. Só os administradores os veem.</span></a>';
+    if (!d) return; document.getElementById('lfpa').value = d.fpa || ''; document.getElementById('latrp').value = d.atrp || ''; chips(d.fpa, d.atrp); });
   btn.addEventListener('click', function(){ pn.hidden = !pn.hidden; btn.setAttribute('aria-expanded', !pn.hidden); if (!pn.hidden) document.getElementById('lfpa').focus(); });
   document.getElementById('licf').addEventListener('submit', function(e){
     e.preventDefault(); var f = document.getElementById('lfpa').value.trim(), t = document.getElementById('latrp').value.trim(), m = document.getElementById('licm');
