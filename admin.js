@@ -139,7 +139,7 @@ function pgImportar(){
     '<div class="ocr"><label for="iimg">Ler de screenshots (podes juntar vários: resultados e classificação coletiva)</label><input id="iimg" type="file" accept="image/*" multiple class="inp">' +
     '<label for="itot">Total de participantes (geral)</label><input id="itot" type="number" min="1" class="inp" placeholder="ex.: 496">' +
     '<div class="grid2" style="gap:10px"><div><label for="itm">Total masculinos</label><input id="itm" type="number" min="1" class="inp" placeholder="ex.: 364"></div><div><label for="itf">Total femininos</label><input id="itf" type="number" min="1" class="inp" placeholder="ex.: 132"></div></div>' +
-    '<label for="ite">Total por escalão</label><input id="ite" class="inp" placeholder="ex.: M40=62, M50=48, F35=18" autocomplete="off">' +
+    '<label for="ite">Total por escalão</label><input id="ite" class="inp" placeholder="ex.: VET I M=58, VET II F=13 (os nomes como no cartão)" autocomplete="off">' +
     '<p class="note">Com estes totais, nas linhas basta escrever o lugar (ex.: 7) em Género e Escalão; o total é acrescentado sozinho.</p>' +
     '<button class="btn ghost small" id="iocr" type="button">Ler screenshots</button><div id="iom"></div>' +
     '<p class="note">Também podes colar um screenshot com Ctrl+V. A leitura é feita neste computador, sem contas nem custos, e pode errar: confirma sempre os números no texto abaixo antes de gravar.</p></div>' +
@@ -219,7 +219,22 @@ function cardParse(texts){
     if (nums.length >= 3) lug = nums.slice(0, 3);
   }
   var em = /\/\s*([MFmf])\s?(\d{2})\s*(?:\/|\n|$)/.exec(all) || /\b([MF])\s?(\d{2})\b/.exec(all);
-  return { tempo: tempo, ritmo: ritmo, lug: lug, escn: em ? (em[1] + em[2]).toUpperCase() : '' };
+  var vm = /V\s?E\s?T\.?\s?([IVXl1|]{1,4})\s?([MF])\b/i.exec(all);
+  var vet = vm ? 'VET ' + vm[1].toUpperCase().replace(/[L1|]/g, 'I') + ' ' + vm[2].toUpperCase() : '';
+  return { tempo: tempo, ritmo: ritmo, lug: lug, escn: vet || (em ? (em[1] + em[2]).toUpperCase() : '') };
+}
+/* corrige confusões típicas do OCR (3/5, 6/8…) comparando o tempo com ritmo x distância */
+function fixTempo(tempo, ritmo, km){
+  var tm = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(tempo || ''), pm = /^(\d{1,2})'(\d{2})"?$/.exec(ritmo || '');
+  if (!tm || !pm || !km) return tempo;
+  var secs = function(t){ var m = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(t); return m ? (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]) : -1; };
+  var exp = ((+pm[1]) * 60 + (+pm[2])) * km, tol = Math.max(6, km * 0.6 + 2);
+  if (Math.abs(secs(tempo) - exp) <= tol) return tempo;
+  var conf = { '0': '86', '1': '7', '3': '58', '5': '36', '6': '58', '7': '1', '8': '036', '9': '04' }, best = null, bd = 1e9, ch = tempo.split('');
+  ch.forEach(function(c, i){ (conf[c] || '').split('').forEach(function(r){
+    if (!r) return; var a = ch.slice(); a[i] = r; var cand = a.join(''), d = Math.abs(secs(cand) - exp);
+    if (d <= tol && d < bd) { bd = d; best = cand; } }); });
+  return best || tempo;
 }
 
   function acharAtleta(text){
@@ -250,6 +265,8 @@ function cardParse(texts){
             }
             cartoes++;
             var tg = document.getElementById('itot').value;
+            var sel0 = document.getElementById('id'), kmv = /(\d+(?:[.,]\d+)?)\s*k/i.exec((sel0.options[sel0.selectedIndex] || {}).text || '');
+            c.tempo = fixTempo(c.tempo, c.ritmo, kmv ? parseFloat(kmv[1].replace(',', '.')) : 0);
             all.push([at.nome, c.tempo, c.ritmo, c.lug ? c.lug[0] + (tg ? '/' + tg : '') : '', c.lug ? String(c.lug[1]) : '', c.lug ? String(c.lug[2]) : '', c.escn].join('; '));
             var km = /(\d{1,3})\s*KM/i.exec(t3 + ' ' + t11), sel = document.getElementById('id');
             if (km && sel) Array.prototype.forEach.call(sel.options, function(o){ if (new RegExp('(^|\\D)' + km[1] + '\\s*(k|km)\\b', 'i').test(o.text)) sel.value = o.value; });
@@ -278,9 +295,10 @@ function cardParse(texts){
         DB.atletas.find(function(a){ var w = norm(a.nome).split(' '); return w.length > 1 && n.indexOf(w[0]) === 0 && n.indexOf(w[w.length-1]) > 0; });
       var escn = c[6] || (at && at.escalao) || '';
       var tg = +document.getElementById('itot').value || null, tm = +document.getElementById('itm').value || null, tf = +document.getElementById('itf').value || null;
-      var tes = {}; document.getElementById('ite').value.split(/[,;]/).forEach(function(x){ var m = /^\s*([^=:]+?)\s*[=:]\s*(\d+)\s*$/.exec(x); if (m) tes[m[1].toUpperCase()] = +m[2]; });
+      var nk = function(x){ return String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+      var tes = {}; document.getElementById('ite').value.split(/[,;]/).forEach(function(x){ var m = /^\s*([^=:]+?)\s*[=:]\s*(\d+)\s*$/.exec(x); if (m) tes[nk(m[1])] = +m[2]; });
       var pair2 = function(s, tot){ var v = pair(s); if (v[0] == null) { var b = /^\s*(\d+)\s*$/.exec(s || ''); if (b) return [+b[1], tot || null]; } return v; };
-      var g = pair2(c[3], tg), q = pair2(c[4], at && at.sexo === 'F' ? tf : tm), e = pair2(c[5], tes[String(escn).toUpperCase()] || null);
+      var g = pair2(c[3], tg), q = pair2(c[4], at && at.sexo === 'F' ? tf : tm), e = pair2(c[5], tes[nk(escn)] || null);
       var falta = !c[1] ? 'tempo' : !g[0] ? 'lugar geral' : !g[1] ? 'total geral' : !q[0] ? 'lugar no género' : !q[1] ? 'total do género' : !e[0] ? 'lugar no escalão' : !e[1] ? 'total do escalão' : '';
       return { raw: c[0], at: at, tempo: c[1], ritmo: c[2], g: g, q: q, e: e, escn: escn, falta: falta, ok: !!(at && !falta) };
     });
