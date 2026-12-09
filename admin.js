@@ -186,18 +186,28 @@ function pgImportar(){
   }
   function loadOcr(){ return window.Tesseract ? Promise.resolve() : new Promise(function(ok, ko){ var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; sc.onload = ok; sc.onerror = function(){ ko(new Error('Não foi possível carregar o leitor de imagens. Verifica a ligação à internet.')); }; document.head.appendChild(sc); }); }
 function cardParse(texts){
-  var T = texts.map(function(t){ return String(t || '').replace(/(\d)\s*:\s*(\d)/g, '$1:$2').replace(/\b(\d)\s+(\d{2}):(\d{2})\b/g, '$1:$2:$3'); });
+  var T = texts.map(function(t){
+    return String(t || '').replace(/\d{4}[-\/.]\d{2}[-\/.]\d{2}[ T]+\d{1,2}\s*:\s*\d{2}(?:\s*:\s*\d{2})?(?:[.,]\d+)?/g, ' ')
+      .replace(/(\d)\s*:\s*(\d)/g, '$1:$2').replace(/\b(\d)\s+(\d{2}):(\d{2})\b/g, '$1:$2:$3');
+  });
   var all = T.join('\n');
-  var tempo = '', main = '';
+  function fmt(h, m, sec){ h = +h; return h ? h + ':' + m + ':' + sec : m + ':' + sec; }
+  var tempo = '';
   for (var i = 0; i < T.length && !tempo; i++) {
-    var m = /(?:^|[^\d:])(\d{1,2}):(\d{2}):(\d{2})/.exec(T[i]);
-    if (m && +m[1] < 10) { tempo = m[1] + ':' + m[2] + ':' + m[3]; main = m[0]; }
+    var m = /(?:^|[^\d:])(\d{1,2}):(\d{2}):(\d{2})(?![\d:])/.exec(T[i]);
+    if (m && +m[1] < 10) tempo = fmt(m[1], m[2], m[3]);
   }
-  if (!tempo) { var m2 = /(\d{1,2}):(\d{2}):(\d{2})/.exec(all); if (m2) { var h = +m2[1]; if (h >= 10 && h % 11 === 0) h = h / 11; tempo = h + ':' + m2[2] + ':' + m2[3]; main = m2[0]; } }
-  var rest = all.replace(/\d{1,2}:\d{2}:\d{2}/g, ' ');
-  var pm = null, re = /(?:^|[^\d:])(\d{1,2}):(\d{2})(?![\d:])/g, x;
-  while ((x = re.exec(rest))) { if (+x[1] >= 2 && +x[1] <= 20) { pm = x; break; } }
-  var ritmo = pm ? pm[1] + "'" + pm[2] + '"' : '';
+  if (!tempo) { var m2 = /(?:^|[^\d:])(\d{1,2}):(\d{2}):(\d{2})(?![\d:])/.exec(all); if (m2) { var h = +m2[1]; if (h >= 10 && h % 11 === 0) h = h / 11; if (h < 10) tempo = fmt(h, m2[2], m2[3]); } }
+  var rest = all.replace(/\d{1,2}:\d{2}:\d{2}(?:[.,]\d+)?/g, ' ');
+  if (!tempo) { var m3 = /(?:^|[^\d:])([1-5]\d):(\d{2})(?:[.,]\d+)?(?![\d:])(?!\s*["”″]|\s*\/\s*km)/.exec(rest); if (m3) tempo = m3[1] + ':' + m3[2]; }
+  var ritmo = '';
+  var pk = /(?:^|[^\d])(\d)\s*[':’′]?\s*(\d{2})\s*(?:["”″]|'')\s*\/?\s*km/i.exec(all);
+  if (pk) ritmo = pk[1] + "'" + pk[2] + '"';
+  if (!ritmo) {
+    var pm = null, re = /(?:^|[^\d:])(\d{1,2}):(\d{2})(?![\d:])/g, x;
+    while ((x = re.exec(rest))) { if (+x[1] >= 2 && +x[1] <= 20 && x[1] !== (tempo.split(':')[0])) { pm = x; break; } }
+    ritmo = pm ? pm[1] + "'" + pm[2] + '"' : '';
+  }
   var lug = null;
   for (var k = 0; k < T.length && !lug; k++) {
     var r = /(\d{1,4})\s*[º°]\s+(\d{1,4})\s*[º°]\s+(\d{1,4})/.exec(T[k]);
@@ -228,11 +238,16 @@ function cardParse(texts){
         msg(om, 'A ler imagem ' + (i + 1) + ' de ' + imgs.length + '…', true);
         return psm(3).then(function(){ return worker.recognize(f); }).then(function(r3){
           var t3 = r3.data.text; raw += '\n--- imagem ' + (i + 1) + ' (leitura 1) ---\n' + t3;
-          if (!/FINISHER|RESULTADOS|MASCULINOS|FEMININOS/i.test(t3)) { all = all.concat(ocrLines(t3)); return; }
+          if (!/FINISHER|RESULTADOS|MASCULINOS|FEMININOS|WAITASTART|CRONOMETRAGEM|\/\s*km\b|\d\s*["”″]\s*\/\s*km/i.test(t3)) { all = all.concat(ocrLines(t3)); return; }
           return psm(11).then(function(){ return worker.recognize(f); }).then(function(r11){
             var t11 = r11.data.text; raw += '\n--- imagem ' + (i + 1) + ' (leitura 2) ---\n' + t11;
             var at = acharAtleta(t3 + '\n' + t11), c = cardParse([t3, t11]);
-            if (!at) return;
+            if (!at) {
+              var ls = ocrLines(t3 + '\n' + t11);
+              if (ls.length) { all = all.concat(ls); return; }
+              if (c.tempo || c.ritmo) { cartoes++; all.push(['?? nome por identificar (imagem ' + (i + 1) + ')', c.tempo, c.ritmo, c.lug ? String(c.lug[0]) : '', c.lug ? String(c.lug[1]) : '', c.lug ? String(c.lug[2]) : '', c.escn].join('; ')); }
+              return;
+            }
             cartoes++;
             var tg = document.getElementById('itot').value;
             all.push([at.nome, c.tempo, c.ritmo, c.lug ? c.lug[0] + (tg ? '/' + tg : '') : '', c.lug ? String(c.lug[1]) : '', c.lug ? String(c.lug[2]) : '', c.escn].join('; '));
