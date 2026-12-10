@@ -358,7 +358,7 @@ function pgProvaEdit(id){
       var st = d.inscritos.indexOf(a.id) >= 0 ? 'inscrito' : d.interessados.indexOf(a.id) >= 0 ? 'interessado' : (d.ausentes || []).indexOf(a.id) >= 0 ? 'ausente' : '';
       return '<div class="insc-row"><span>' + esc(a.nome) + '</span><select class="inp" data-d="' + d._id + '" data-a="' + a.id + '" aria-label="Estado de ' + esc(a.nome) + ' em ' + esc(d.dist) + '">' + opts([['','Não vai'],['inscrito','Inscrito'],['interessado','Interessado'],['ausente','Ausente']], st) + '</select></div>';
     }).join('');
-    return '<div class="panel form"><div class="row"><h2>' + esc(d.dist) + '</h2></div>' +
+    return '<div class="panel form"><div class="row"><h2>' + esc(d.dist) + '</h2>' + (p.distancias.length > 1 ? '<button type="button" class="btn ghost small" data-rm="' + d._id + '">Remover distância</button>' : '') + '</div>' +
       '<div class="grid3"><div><label>Mínimo para a classificação coletiva</label><input class="inp" type="number" min="1" data-min="' + d._id + '" value="' + d.min + '"></div>' +
       '<div><label>Lugar na classificação coletiva</label><input class="inp" type="number" min="1" data-cl="' + d._id + '" value="' + ((d.coletiva || {}).lugar || '') + '"></div>' +
       '<div><label>Total equipas</label><input class="inp" type="number" min="1" data-ct="' + d._id + '" value="' + ((d.coletiva || {}).total || '') + '"></div></div>' +
@@ -371,6 +371,17 @@ function pgProvaEdit(id){
     distBuilder('pd', 'Acrescentar distâncias') + '</div>' +
     '<div class="dists">' + blocks + '</div><div id="pm"></div><button class="btn save" id="ps">Gravar alterações</button>');
   wireBuilder('pd');
+  main.querySelectorAll('[data-rm]').forEach(function(btn){ btn.addEventListener('click', function(){
+    var d = p.distancias.find(function(x){ return String(x._id) === btn.dataset.rm; }); if (!d) return;
+    var nres = DB.resultados.filter(function(r){ return r.prova === id && r.dist === d.dist; }).length;
+    var nins = d.inscritos.length + d.interessados.length + (d.ausentes || []).length;
+    if (!confirm('Remover a distância "' + d.dist + '"?\n\nAs ' + nins + ' inscrições/estados desta distância serão apagadas.\nAlterações por gravar nesta página perdem-se.\nNão se pode desfazer.')) return;
+    if (nres && !confirm('ATENÇÃO: esta distância tem ' + nres + ' resultado(s) gravado(s), que serão apagados também.\n\nQueres mesmo remover "' + d.dist + '" e os resultados?')) return;
+    btn.disabled = true;
+    after(sbClient().from('distancias').delete().eq('id', d._id))
+      .then(function(){ return loadData(); }).then(function(dd){ DB = dd; pgProvaEdit(id); msg(document.getElementById('pm'), 'Distância "' + d.dist + '" removida.', true); })
+      .catch(function(err){ btn.disabled = false; msg(document.getElementById('pm'), 'Não foi possível remover: ' + (err.message || err)); });
+  }); });
   document.getElementById('ps').addEventListener('click', function(){
     var sb = sbClient(), pm = document.getElementById('pm'), jobs = [];
     jobs.push(after(sb.from('provas').update({ fotos: document.getElementById('pf').value.trim() || null, tipo: document.getElementById('pt').value }).eq('id', id)));
