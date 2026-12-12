@@ -557,3 +557,21 @@ details.alertas summary{padding:16px 18px}
 .rload{padding:40px 0;text-align:center;color:var(--mute);font-size:14px}
 .rwin .dact{margin-top:0}
 .rwin .btn{display:inline-flex;align-items:center;gap:8px;justify-content:center}
+
+/* v36 · sala de troféus (vitrine de madeira, só pódios) */
+.sala{margin:28px calc(-1 * clamp(16px,4vw,48px)) 0;background:#2b1a0e;color:#fff;padding:16px 0 0}
+.salah{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:0 clamp(16px,4vw,48px) 12px}
+.salah h2{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#EE7518}
+.salah span{font-size:12px;color:#C9A67A}
+.tscroll{scroll-padding:0 clamp(16px,4vw,48px);display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 clamp(16px,4vw,48px);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tscroll::-webkit-scrollbar{display:none}
+.tslot{flex:0 0 124px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;text-decoration:none;color:#fff}
+.tsv{height:66px;display:flex;align-items:flex-end}
+.tpl{background:#000;border:1px solid #EE7518;width:100%;min-height:78px;margin-top:8px;padding:6px 5px;text-align:center;display:flex;flex-direction:column;gap:2px;justify-content:center;line-height:1.25}
+.tpl b{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.tpl span{font-size:11px;color:#E8D9C4}
+.tsh{display:block;height:12px;width:calc(100% + 12px);margin:8px -6px 0;background:#5a3b1f;border-top:2px solid #7a5430}
+.tslot.vazio .tpl{border-style:dashed;border-color:#7a5430}
+.tslot.vazio .tpl b,.tslot.vazio .tpl span{color:#C9A67A}
+.tslot:focus-visible{outline-offset:4px}
+.sala-base{height:26px;background:#1a0f06}

@@ -374,6 +374,39 @@ function wireLigar(){
 }
 
 /* ---------- equipa ---------- */
+
+/* ---------- sala de troféus: só pódios (1.º, 2.º, 3.º), coletiva e individual ---------- */
+var TROF_COR = { 1: '#E0A526', 2: '#C3C7CC', 3: '#B87333' };
+function trofeuSvg(tipo, lugar){
+  var c = TROF_COR[lugar];
+  if (tipo === 'col') return '<svg viewBox="0 0 48 56" width="54" height="62" aria-hidden="true" focusable="false"><path d="M12 4h24v14c0 8-5 14-12 14S12 26 12 18z" fill="'+c+'"/><path d="M12 8H6c0 8 3 12 8 13M36 8h6c0 8-3 12-8 13" fill="none" stroke="'+c+'" stroke-width="3" stroke-linecap="round"/><rect x="21" y="32" width="6" height="10" fill="'+c+'"/><rect x="14" y="42" width="20" height="7" rx="2" fill="'+c+'"/><text x="24" y="24" text-anchor="middle" font-family="Poppins,sans-serif" font-weight="800" font-size="16" fill="#2b1a0e">'+lugar+'</text></svg>';
+  return '<svg viewBox="0 0 48 56" width="54" height="62" aria-hidden="true" focusable="false"><path d="M15 2l9 20M33 2l-9 20" stroke="#E8701A" stroke-width="6"/><circle cx="24" cy="37" r="15" fill="'+c+'"/><circle cx="24" cy="37" r="11" fill="none" stroke="#2b1a0e" stroke-opacity=".35" stroke-width="1.5"/><text x="24" y="43" text-anchor="middle" font-family="Poppins,sans-serif" font-weight="800" font-size="17" fill="#2b1a0e">'+lugar+'</text></svg>';
+}
+function trofeus(){
+  var it = [];
+  DB.provas.filter(isPast).forEach(function(p){ p.distancias.forEach(function(d){
+    if (d.coletiva && d.coletiva.lugar >= 1 && d.coletiva.lugar <= 3) it.push({ tipo: 'col', lugar: d.coletiva.lugar, p: p, l1: 'EQUIPA', l2: d.coletiva.lugar + '.º LUGAR · ' + d.dist });
+  }); });
+  DB.resultados.forEach(function(r){
+    var p = prova(r.prova), a = atleta(r.atleta); if (!p || !a) return;
+    var nome = a.menor ? iniciais(a.nome) : a.nome;
+    if (r.geral[0] >= 1 && r.geral[0] <= 3) it.push({ tipo: 'ind', lugar: r.geral[0], p: p, l1: nome, l2: r.geral[0] + '.º GERAL · ' + r.dist });
+    if (r.escalao[0] && r.escalao[0] >= 1 && r.escalao[0] <= 3) it.push({ tipo: 'ind', lugar: r.escalao[0], p: p, l1: nome, l2: r.escalao[0] + '.º ' + (r.escalao[2] || 'ESCALÃO') + ' · ' + r.dist });
+  });
+  return it.sort(function(x, y){ return x.lugar - y.lugar || (x.tipo === y.tipo ? 0 : x.tipo === 'col' ? -1 : 1) || (x.p.data < y.p.data ? 1 : -1); });
+}
+function salaTrofeus(){
+  var it = trofeus();
+  var slot = function(svg, l1, l2, l3, href, vazio){
+    var inner = '<span class="tsv">'+svg+'</span><span class="tpl"><b>'+esc(l1)+'</b><span>'+esc(l2)+'</span>'+(l3 ? '<span>'+esc(l3)+'</span>' : '')+'</span><span class="tsh"></span>';
+    return href ? '<a class="tslot" href="'+href+'" aria-label="'+esc(l1+', '+l2+', '+l3)+'">'+inner+'</a>' : '<div class="tslot vazio">'+inner+'</div>';
+  };
+  var corpo = it.length ? it.map(function(x){ return slot(trofeuSvg(x.tipo, x.lugar), x.l1, x.l2, x.p.nome, '#/prova/'+x.p.id); }).join('')
+    : [0,1,2].map(function(){ return slot('<svg viewBox="0 0 48 56" width="54" height="62" aria-hidden="true"><path d="M12 4h24v14c0 8-5 14-12 14S12 26 12 18z" fill="#5a3b1f"/><rect x="21" y="32" width="6" height="10" fill="#5a3b1f"/><rect x="14" y="42" width="20" height="7" rx="2" fill="#5a3b1f"/></svg>', 'Por conquistar', 'Pódios aparecem aqui', '', ''); }).join('');
+  return '<section class="sala" aria-label="Sala de troféus"><div class="salah"><h2>Sala de troféus</h2><span>' + (it.length ? plural(it.length, 'troféu', 'troféus') : 'só pódios') + '</span></div>' +
+    '<div class="tscroll" tabindex="0" aria-label="Troféus, desliza para o lado">' + corpo + '</div><div class="sala-base"></div></section>';
+}
+
 function pgEquipa(){
   var past = DB.provas.filter(isPast), fut = DB.provas.filter(function(p){ return !isPast(p); });
   var cols = []; past.forEach(function(p){ p.distancias.forEach(function(d){ if (d.coletiva) cols.push({p:p,d:d}); }); });
@@ -398,7 +431,7 @@ function pgEquipa(){
   var stats = [[DB.atletas.length,'atletas'],[res.length,'participações'],[feitas,'provas com resultados'],[podE,'pódios de escalão'],[podG,'pódios gerais']].map(function(x){ return '<div class="nm"><b>'+x[0]+'</b><span>'+x[1]+'</span></div>'; }).join('');
   return '<div class="row rowshr"><h1>A equipa</h1>'+btnRecap('equipa')+'</div>' + gold + podio + cardAlertas() +
     '<section aria-label="Números"><h2 class="sec">Números da época</h2><div class="nums">'+stats+'</div></section>' +
-    '<section aria-label="Provas da equipa"><div class="tlscroll" id="tls">'+tl+'</div></section>';
+    '<section aria-label="Provas da equipa"><div class="tlscroll" id="tls">'+tl+'</div></section>' + salaTrofeus();
 }
 
 function pgAtletas(){
