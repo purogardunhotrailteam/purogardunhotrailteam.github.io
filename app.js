@@ -10,7 +10,7 @@ var AUTH_IN_URL = /access_token=|type=(invite|recovery)/.test(location.hash);
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function pct(a){ return a[1] > 1 ? Math.round((a[1]-a[0])/(a[1]-1)*100) : 100; }
-function dmy(iso){ var d = new Date(iso+'T12:00:00'); return { d: String(d.getDate()).padStart(2,'0'), m: MESES[d.getMonth()] }; }
+function dmy(iso){ var d = new Date(iso+'T12:00:00'); return { d: String(d.getDate()).padStart(2,'0'), m: MESES[d.getMonth()], y: d.getFullYear() }; }
 function today(){ var t = new Date(); t.setHours(0,0,0,0); return t; }
 function isPast(p){ return new Date(p.data+'T12:00:00') < today(); }
 function atleta(id){ return DB.atletas.find(function(a){ return a.id === id; }); }
@@ -172,7 +172,7 @@ function cardAlertas(){
   var txt = n + ' ' + (n === 1 ? 'prova sem classificação coletiva' : 'provas sem classificação coletiva') + ', vê aqui onde podes ajudar a fechar a equipa.';
   var lista = al.map(function(x){
     var dm = dmy(x.p.data);
-    return '<a class="al" href="#/prova/'+x.p.id+'"><span class="d">'+dm.d+' '+dm.m+'</span><span><b>'+esc(x.p.nome)+'</b>' + x.ds.map(function(d){ var s = distStatus(d); return '<span class="warn">'+esc(d.dist)+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+'</span>'; }).join('') + '</span></a>';
+    return '<a class="al" href="#/prova/'+x.p.id+'"><span class="d">'+dm.d+' '+dm.m+' '+dm.y+'</span><span><b>'+esc(x.p.nome)+'</b>' + x.ds.map(function(d){ var s = distStatus(d); return '<span class="warn">'+esc(d.dist)+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+'</span>'; }).join('') + '</span></a>';
   }).join('');
   return '<details class="alertas" id="alertas"'+(state.alertOpen?' open':'')+'><summary><span class="dot"></span><span>'+esc(txt)+'</span></summary><div class="allist">'+lista+'</div></details>';
 }
@@ -192,7 +192,7 @@ function pgPessoal(){
     '<span class="bm"><span><b>'+best.escalao[0]+'.º</b>escalão '+esc(best.escalao[2])+'</span><span><b>'+P(best.geral)+'</b>percentil</span><span><b>'+esc(best.tempo)+'</b>tempo</span></span></a></section>';
   var last = rs.slice(-3).reverse().map(function(r){
     var p = prova(r.prova), dm = dmy(p.data);
-    return '<a class="rc" href="#/prova/'+p.id+'"><span class="rh"><span class="mute">'+dm.d+' '+dm.m+' · '+esc(r.dist)+'</span><b>'+esc(p.nome)+'</b><span class="rt">'+esc(r.tempo)+'</span></span>' +
+    return '<a class="rc" href="#/prova/'+p.id+'"><span class="rh"><span class="mute">'+dm.d+' '+dm.m+' '+dm.y+' · '+esc(r.dist)+'</span><b>'+esc(p.nome)+'</b><span class="rt">'+esc(r.tempo)+'</span></span>' +
       '<span class="r3"><span><i>Geral</i><b>'+r.geral[0]+'.º</b><em>('+P(r.geral)+')</em></span><span><i>Género</i><b>'+r.genero[0]+'.º</b><em>('+P(r.genero)+')</em></span><span><i>Escalão</i><b>'+r.escalao[0]+'.º</b><em>('+P(r.escalao)+')</em></span></span></a>';
   }).join('');
   out += '<section aria-label="Últimas classificações"><div class="row"><h2 class="sec">Últimas classificações</h2><a class="mute" href="#/atleta/'+me.id+'" style="font-size:13px">Ver todas</a></div><div class="rcs">'+last+'</div></section>';
@@ -340,7 +340,7 @@ function pintarDist(){
     : est === 'ausente' ? '<button type="button" class="btn" data-st="inscrito">Voltar a inscrito</button><button type="button" class="btn ghost" data-st="nenhum">Remover inscrição</button>'
     : '<button type="button" class="btn" data-st="interessado">Tenho interesse</button>';
   var ajuda = est === 'inscrito' ? 'Ausente: estás inscrito mas avisas que não vais. Deixas de contar para a classificação coletiva e fica no teu registo.' : est === 'ausente' ? 'Deixaste de contar para a classificação coletiva. A ausência fica no teu registo.' : '';
-  el.innerHTML = '<div class="dsheet" role="dialog" aria-modal="true" aria-label="'+esc(d.dist)+' · '+esc(p.nome)+'"><div class="drow"><div><b class="dh">'+esc(d.dist)+'</b><span class="mute">'+esc(p.nome)+' · '+dm.d+' '+dm.m+'</span></div><button type="button" class="dx" data-x aria-label="Fechar">×</button></div>' +
+  el.innerHTML = '<div class="dsheet" role="dialog" aria-modal="true" aria-label="'+esc(d.dist)+' · '+esc(p.nome)+'"><div class="drow"><div><b class="dh">'+esc(d.dist)+'</b><span class="mute">'+esc(p.nome)+' · '+dm.d+' '+dm.m+' '+dm.y+'</span></div><button type="button" class="dx" data-x aria-label="Fechar">×</button></div>' +
     '<p class="dst '+(s.ok?'ok':'no')+'">'+(s.ok ? 'Classificação coletiva garantida · '+plural(s.n,'inscrito','inscritos') : plural(s.n,'inscrito','inscritos')+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+' para a classificação coletiva')+'</p>' +
     lista('Inscritos', d.inscritos, 'ins') + lista('Interessados', d.interessados, 'int') + lista('Ausentes', d.ausentes || [], 'aus') +
     '<div class="dact">'+acoes+'</div>' + (ajuda ? '<p class="note">'+ajuda+'</p>' : '') + '</div>';
@@ -422,7 +422,7 @@ function pgEquipa(){
   fut.slice(0,8).forEach(function(p){ var prox = fimSemana(p.data) === chave; p.distancias.forEach(function(d){ cards.push({ p: p, d: d, pastP: false, prox: prox }); }); });
   var tl = cards.map(function(c){
     var p = c.p, dm = dmy(p.data), falta = c.d ? distStatus(c.d).alerta : false;
-    return '<a class="tl'+(c.pastP?' past':'')+(c.prox?' next':'')+'" href="#/prova/'+p.id+'"'+(c.prox?' aria-label="Próxima prova: '+esc(p.nome)+'"':'')+'><span class="d">'+dm.d+' '+dm.m+'</span><span class="n">'+esc(p.nome)+'</span>' +
+    return '<a class="tl'+(c.pastP?' past':'')+(c.prox?' next':'')+'" href="#/prova/'+p.id+'"'+(c.prox?' aria-label="Próxima prova: '+esc(p.nome)+'"':'')+'><span class="d">'+dm.d+' '+dm.m+' '+dm.y+'</span><span class="n">'+esc(p.nome)+'</span>' +
       '<span class="s">'+esc(c.d ? c.d.dist : p.distancias.map(function(x){return x.dist;}).join(' · '))+'</span>' +
       (c.d ? '<span class="tag '+(falta?'no':'ok')+'">Equipa '+(falta?'❌':'✅')+'</span>' : '') + '</a>';
   }).join('');
@@ -450,14 +450,14 @@ function pgAtleta(id){
   var rows = rs.map(function(r){
     var p = prova(r.prova), dm = dmy(p.data), pg = pct(r.geral), pq = pct(r.genero), pe = pct(r.escalao);
     var escTxt = r.escalao[0] + '.º ' + r.escalao[2];
-    return '<tr><td><a href="#/prova/'+p.id+'" class="pn">'+esc(p.nome)+'</a><div class="sub">'+dm.d+' '+dm.m+' · '+esc(r.dist)+'</div></td>' +
+    return '<tr><td><a href="#/prova/'+p.id+'" class="pn">'+esc(p.nome)+'</a><div class="sub">'+dm.d+' '+dm.m+' '+dm.y+' · '+esc(r.dist)+'</div></td>' +
       '<td class="bars-td"><div class="bars"><span class="bar g"><i style="width:'+Math.max(pg,2)+'%"></i>P'+pg+'</span><span class="bar q"><i style="width:'+Math.max(pq,2)+'%"></i>P'+pq+'</span><span class="bar e"><i style="width:'+Math.max(pe,2)+'%"></i>P'+pe+'</span></div></td>' +
       '<td class="t">'+esc(r.tempo)+'</td><td class="cell" data-l="Ritmo">'+esc(r.ritmo)+'</td><td class="cell" data-l="Geral">'+r.geral[0]+'.º de '+r.geral[1]+'</td><td class="cell" data-l="Género">'+r.genero[0]+'.º de '+r.genero[1]+'</td>' +
       '<td class="cell" data-l="Escalão">'+(r.escalao[0] <= 3 ? '<span class="pod">'+esc(escTxt)+'</span>' : esc(escTxt))+'</td></tr>';
   }).join('');
   var prox = []; DB.provas.filter(function(p){ return !isPast(p); }).forEach(function(p){ p.distancias.forEach(function(d){
     var i = d.inscritos.indexOf(id) >= 0, j = d.interessados.indexOf(id) >= 0;
-    if (i || j) prox.push('<a class="chip" href="#/prova/'+p.id+'">'+dmy(p.data).d+' '+dmy(p.data).m+' · '+esc(p.nome)+' · '+esc(d.dist)+(j?' (interessado)':'')+'</a>');
+    if (i || j) prox.push('<a class="chip" href="#/prova/'+p.id+'">'+dmy(p.data).d+' '+dmy(p.data).m+' '+dmy(p.data).y+' · '+esc(p.nome)+' · '+esc(d.dist)+(j?' (interessado)':'')+'</a>');
   }); });
   var head = '<div class="ahead"><span class="avatar"'+zoomA(a)+'>'+(photo(a) || '<span>'+esc(iniciais(a.nome))+'</span>')+'</span><div class="who"><span class="mute">'+esc(a.escalao || 'Escalão por definir')+' · Época '+esc(DB.epoca)+'</span><h1>'+esc(a.nome)+'</h1></div>' +
     '<div class="stats"><div class="stat"><b>'+rs.length+'</b><span>provas</span></div><div class="stat o"><b>'+pods+'</b><span>pódios de escalão</span></div><div class="stat"><b>'+(best?'P'+best:'-')+'</b><span>melhor percentil</span></div></div></div>';
@@ -465,7 +465,7 @@ function pgAtleta(id){
     '<div class="panel"><table class="res"><thead><tr><th>Prova</th><th><span class="legend">Percentil <span><i style="background:var(--ink)"></i>geral</span><span><i style="background:var(--orange)"></i>género</span><span><i style="background:var(--grey)"></i>escalão</span></span></th><th>Tempo</th><th>Ritmo</th><th>Geral</th><th>Género</th><th>Escalão</th></tr></thead><tbody>'+rows+'</tbody></table>' +
     '<div class="chips" style="padding-top:14px"><b>Próximas provas</b>'+(prox.length ? prox.join('') : '<span class="mute">Sem inscrições marcadas.</span>')+'</div></div>'
     : '<div class="panel empty"><b>Ainda sem resultados nesta época</b><span class="mute">Os resultados entram pelo back office.</span>'+(prox.length ? '<div class="chips">'+prox.join('')+'</div>' : '')+'</div>';
-  var aus = []; DB.provas.forEach(function(p){ p.distancias.forEach(function(d){ if ((d.ausentes || []).indexOf(id) >= 0) aus.push('<a class="chip" href="#/prova/'+p.id+'">'+dmy(p.data).d+' '+dmy(p.data).m+' · '+esc(p.nome)+' · '+esc(d.dist)+'</a>'); }); });
+  var aus = []; DB.provas.forEach(function(p){ p.distancias.forEach(function(d){ if ((d.ausentes || []).indexOf(id) >= 0) aus.push('<a class="chip" href="#/prova/'+p.id+'">'+dmy(p.data).d+' '+dmy(p.data).m+' '+dmy(p.data).y+' · '+esc(p.nome)+' · '+esc(d.dist)+'</a>'); }); });
   if (aus.length) body += '<div class="panel" style="margin-top:12px"><div class="chips"><b>Ausências avisadas</b>'+aus.join('')+'</div></div>';
   return head + body + '<p class="note">Percentil: 100 = 1.º lugar, 0 = último. Calculado à geral, por género e por escalão.</p>';
 }
@@ -492,7 +492,7 @@ function pgCalendario(){
         var al = s.ok ? '<span class="okt">✅ Equipa garantida</span>' : '<span class="alr">⚠️ '+(s.falta>1?'Faltam ':'Falta ')+s.falta+' para a coletiva</span>';
         return '<span class="dl"><span class="dl1"><b>'+esc(d.dist)+'</b><span>'+info+'</span></span><span class="dl2">'+al+bt+'</span></span>';
       }).join('');
-      return '<div class="ev"><a class="date" href="#/prova/'+p.id+'"><b>'+dm.d+'</b><span>'+dm.m+'</span></a><span><a class="n" href="#/prova/'+p.id+'">'+esc(p.nome)+'</a><br><span class="s">'+esc(p.local)+' · '+esc(p.tipo)+'</span>'+lines+'</span></div>';
+      return '<div class="ev"><a class="date" href="#/prova/'+p.id+'"><b>'+dm.d+'</b><span>'+dm.m+'</span><span>'+dm.y+'</span></a><span><a class="n" href="#/prova/'+p.id+'">'+esc(p.nome)+'</a><br><span class="s">'+esc(p.local)+' · '+esc(p.tipo)+'</span>'+lines+'</span></div>';
     }).join('') + '</div>' +
     '<div class="row"><span class="note">Classificação coletiva: mínimo de 3 atletas por distância, salvo indicação da prova.</span><span class="pager"><button class="btn ghost small" data-pg="-1"'+(state.calPage===0?' disabled':'')+'>Anterior</button>Página '+(state.calPage+1)+' de '+np+'<button class="btn ghost small" data-pg="1"'+(state.calPage>=np-1?' disabled':'')+'>Seguinte</button></span></div>';
   } else {
@@ -503,7 +503,7 @@ function pgCalendario(){
         var col = d.coletiva ? '<span class="pcol">Coletiva: '+d.coletiva.lugar+'.º de '+d.coletiva.total+' equipas</span>' : '<span class="mute2">Sem classificação coletiva</span>';
         return '<span class="dl"><span class="dl1"><b>'+esc(d.dist)+'</b><span>'+plural(dr.length,'atleta','atletas')+'</span></span><span class="dl2">'+col+(best ? '<span class="mute2">Melhor: '+best+'.º geral</span>' : '')+'</span></span>';
       }).join('') || '<span class="dl"><span class="mute2">Resultados por importar</span></span>';
-      return '<div class="ev"><a class="date" href="#/prova/'+p.id+'"><b>'+dm.d+'</b><span>'+dm.m+'</span></a><span><a class="n" href="#/prova/'+p.id+'">'+esc(p.nome)+'</a><br><span class="s">'+esc(p.local)+' · '+esc(p.tipo)+'</span>'+lines+'</span></div>';
+      return '<div class="ev"><a class="date" href="#/prova/'+p.id+'"><b>'+dm.d+'</b><span>'+dm.m+'</span><span>'+dm.y+'</span></a><span><a class="n" href="#/prova/'+p.id+'">'+esc(p.nome)+'</a><br><span class="s">'+esc(p.local)+' · '+esc(p.tipo)+'</span>'+lines+'</span></div>';
     }).join('') + '</div>';
   }
   var nova = ME.atleta && state.calTab === 'prox' ? '<section id="provas-sec" aria-label="Nova prova">' + secProvas() + '</section>' : '';
@@ -513,7 +513,7 @@ function pgCalendario(){
 function pgProva(id){
   var p = prova(id); if (!p) return pgNotFound();
   var dm = dmy(p.data), pastP = isPast(p), rs = resOf(id);
-  var head = '<div class="row"><div><span class="mute">'+dm.d+' '+dm.m+' · '+esc(p.local)+' · '+esc(p.tipo)+'</span><h1>'+esc(p.nome)+'</h1></div><a class="btn ghost small" href="#/calendario">Voltar ao calendário</a></div>';
+  var head = '<div class="row"><div><span class="mute">'+dm.d+' '+dm.m+' '+dm.y+' · '+esc(p.local)+' · '+esc(p.tipo)+'</span><h1>'+esc(p.nome)+'</h1></div><a class="btn ghost small" href="#/calendario">Voltar ao calendário</a></div>';
   var blocks = p.distancias.map(function(d){
     if (pastP) {
       var dr = rs.filter(function(r){ return r.dist === d.dist; }).sort(function(a,b){ return a.geral[0]-b.geral[0]; });
@@ -539,7 +539,7 @@ function alertPanel(n){
   var al = alertasEquipa();
   var corpo = al.length ? '<p class="alt">' + n + ' ' + (n === 1 ? 'prova sem classificação coletiva' : 'provas sem classificação coletiva') + ', vê aqui onde podes ajudar a fechar a equipa.</p><div class="allist">' + al.map(function(x){
     var dm = dmy(x.p.data);
-    return '<a class="al" href="#/prova/'+x.p.id+'"><span class="d">'+dm.d+' '+dm.m+'</span><span><b>'+esc(x.p.nome)+'</b>' + x.ds.map(function(d){ var s = distStatus(d); return '<span class="warn">'+esc(d.dist)+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+'</span>'; }).join('') + '</span></a>';
+    return '<a class="al" href="#/prova/'+x.p.id+'"><span class="d">'+dm.d+' '+dm.m+' '+dm.y+'</span><span><b>'+esc(x.p.nome)+'</b>' + x.ds.map(function(d){ var s = distStatus(d); return '<span class="warn">'+esc(d.dist)+' · '+(s.falta>1?'faltam ':'falta ')+s.falta+'</span>'; }).join('') + '</span></a>';
   }).join('') + '</div>' : '<p class="alt">Sem alertas. Todas as provas têm a classificação coletiva garantida.</p>';
   return '<div class="alpanel" id="alpanel" role="region" aria-label="Alertas da equipa"' + (state.alertMenu ? '' : ' hidden') + '>' + corpo + '</div>';
 }

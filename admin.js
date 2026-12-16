@@ -131,7 +131,7 @@ function pgContas(){
 
 /* ---------- importar resultados ---------- */
 function pgImportar(){
-  var provasOpts = DB.provas.slice().reverse().map(function(p){ return [p.id, dmy(p.data).d + ' ' + dmy(p.data).m + ' · ' + p.nome]; });
+  var provasOpts = DB.provas.slice().reverse().map(function(p){ return [p.id, dmy(p.data).d + ' ' + dmy(p.data).m + ' ' + dmy(p.data).y + ' · ' + p.nome]; });
   shell('importar', '<div class="row"><h1>Importar resultados</h1><span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost small" href="#/admin/pass">Mudar palavra-passe</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div>' +
     '<div class="grid2"><div class="panel form">' +
     '<label for="ip">Prova</label><select id="ip">' + opts(provasOpts, (DB.provas.filter(isPast).slice(-1)[0] || {}).id) + '</select>' +
@@ -330,9 +330,9 @@ function pgProvas(sub){
   if (sub) return pgProvaEdit(sub);
   var list = DB.provas.slice().reverse().map(function(p){
     var dm = dmy(p.data);
-    return '<a href="#/admin/provas/' + p.id + '"><span><b>' + esc(p.nome) + '</b><br><span class="mute" style="font-size:13px">' + dm.d + ' ' + dm.m + ' · ' + esc(p.local) + ' · ' + esc(p.distancias.map(function(d){ return d.dist; }).join(', ')) + '</span></span><span class="mute">Editar</span></a>';
+    return '<a href="#/admin/provas/' + p.id + '"><span><b>' + esc(p.nome) + '</b><br><span class="mute" style="font-size:13px">' + dm.d + ' ' + dm.m + ' ' + dm.y + ' · ' + esc(p.local) + ' · ' + esc(p.distancias.map(function(d){ return d.dist; }).join(', ')) + '</span></span><span class="mute">Editar</span></a>';
   }).join('');
-  A.expData = function(){ return { titulo: 'Provas da época', cab: ['Data','Prova','Local','Tipo','Distâncias','Inscritos'], linhas: DB.provas.map(function(p){ return [p.data, p.nome, p.local, p.tipo, p.distancias.map(function(d){ return d.dist; }).join(', '), p.distancias.reduce(function(n, d){ return n + d.inscritos.length; }, 0)]; }) }; };
+  A.expData = function(){ return { titulo: 'Provas da época', cab: ['Data','Prova','Local','Tipo','Distâncias','Inscritos'], linhas: DB.provas.map(function(p){ return [dpt(p.data), p.nome, p.local, p.tipo, p.distancias.map(function(d){ return d.dist; }).join(', '), p.distancias.reduce(function(n, d){ return n + d.inscritos.length; }, 0)]; }) }; };
   shell('provas', '<div class="row"><h1>Provas</h1><span style="display:flex;gap:8px;flex-wrap:wrap">' + exportMenu() + '<a class="btn ghost small" href="#/admin/pass">Mudar palavra-passe</a><a class="btn ghost small" href="#/admin/sair">Terminar sessão</a></span></div><div class="grid2">' +
     '<div class="panel form"><h2>Nova prova</h2><label for="nd">Data</label><input id="nd" type="date"><label for="nn">Nome</label><input id="nn"><label for="nl">Localidade</label><input id="nl">' +
     '<label for="nt">Tipo</label><select id="nt">' + opts(TIPOS) + '</select>' +
@@ -365,7 +365,7 @@ function pgProvaEdit(id){
       '<div style="max-height:300px;overflow:auto">' + rows + '</div></div>';
   }).join('');
   A.expData = function(){ var L = []; p.distancias.forEach(function(d){ [['Inscrito', d.inscritos], ['Interessado', d.interessados], ['Ausente', d.ausentes || []]].forEach(function(g){ g[1].forEach(function(i){ var x = atleta(i); L.push([d.dist, x ? x.nome : i, g[0]]); }); }); }); return { titulo: p.nome + ' · inscritos', cab: ['Distância','Atleta','Estado'], linhas: L }; };
-  shell('provas', '<div class="row"><div><span class="mute">' + dmy(p.data).d + ' ' + dmy(p.data).m + ' · ' + esc(p.local) + '</span><h1>' + esc(p.nome) + '</h1></div><span style="display:flex;gap:8px;flex-wrap:wrap">' + exportMenu() + '<a class="btn ghost small" href="#/admin/provas">Voltar</a></span></div>' +
+  shell('provas', '<div class="row"><div><span class="mute">' + dmy(p.data).d + ' ' + dmy(p.data).m + ' ' + dmy(p.data).y + ' · ' + esc(p.local) + '</span><h1>' + esc(p.nome) + '</h1></div><span style="display:flex;gap:8px;flex-wrap:wrap">' + exportMenu() + '<a class="btn ghost small" href="#/admin/provas">Voltar</a></span></div>' +
     '<div class="panel form"><label for="pf">Pasta de fotos (Google Drive)</label><input id="pf" value="' + esc(p.fotos || '') + '" placeholder="https://drive.google.com/drive/folders/...">' +
     '<label for="pt">Tipo</label><select id="pt">' + opts(TIPOS, p.tipo === 'Trail' ? 'Trail' : 'Atletismo') + '</select>' +
     distBuilder('pd', 'Acrescentar distâncias') + '</div>' +
@@ -453,7 +453,7 @@ function pgAtletaEdit(id){
 }
 
 function pgFicha(){
-  A.expData = function(){ var nomes = {}; DB.atletas.forEach(function(x){ nomes[x.id] = x.nome; }); var ft = document.getElementById('ft'); return { titulo: 'Ficha da equipa', cab: ['Atleta','Escalão','Data de nascimento','Cartão de Cidadão','NIF','Nº FPA','Nº ATRP','Contacto'], linhas: Array.prototype.map.call(ft.querySelectorAll('tbody tr'), function(tr){ var o = {}; tr.querySelectorAll('[data-k]').forEach(function(i){ o[i.dataset.k] = i.value.trim(); }); return [nomes[tr.dataset.a], o.escalao, o.data_nasc, o.cc, o.nif, o.licenca, o.atrp, o.contacto]; }) }; };
+  A.expData = function(){ var nomes = {}; DB.atletas.forEach(function(x){ nomes[x.id] = x.nome; }); var ft = document.getElementById('ft'); return { titulo: 'Ficha da equipa', cab: ['Atleta','Escalão','Data de nascimento','Cartão de Cidadão','NIF','Nº FPA','Nº ATRP','Contacto'], linhas: Array.prototype.map.call(ft.querySelectorAll('tbody tr'), function(tr){ var o = {}; tr.querySelectorAll('[data-k]').forEach(function(i){ o[i.dataset.k] = i.value.trim(); }); return [nomes[tr.dataset.a], o.escalao, o.data_nasc ? dpt(o.data_nasc) : '', o.cc, o.nif, o.licenca, o.atrp, o.contacto]; }) }; };
   shell('atletas', '<div class="row"><h1>Ficha da equipa</h1><span style="display:flex;gap:8px"><button class="btn save small" id="fg" type="button">Gravar alterações</button>' + exportMenu() + '<a class="btn ghost small" href="#/admin/atletas">Voltar</a></span></div>' +
     '<p class="note">Escreve diretamente nas células e carrega em Gravar alterações. Só administradores com sessão iniciada veem esta página.</p><div id="fm"></div><div class="panel" style="overflow:auto"><div id="ft">A carregar…</div></div>');
   var H = ['Atleta','Escalão','Data de nascimento','Cartão de Cidadão','NIF','Nº FPA','Nº ATRP','Contacto'];
@@ -552,7 +552,7 @@ function desenharContab(){
   var linhas = vis.map(function(m){
     if (CT.edit === m.id) return formLinha(m);
     var sg = m.tipo === 'entrada' ? '+' : '−';
-    return '<button type="button" class="crow" data-edit="' + m.id + '" aria-label="Editar movimento de ' + dpt(m.data) + '"><span class="c-d">' + dpt(m.data).slice(0, 5) + '<i>/' + m.data.slice(0, 4) + '</i></span><span class="c-x">' + esc(m.descricao) + '</span><span class="c-v ' + (m.tipo === 'entrada' ? 'v-in' : 'v-out') + '">' + sg + eur(m.valor).replace(' €', '') + '</span><span class="c-s">' + eur(saldo[m.id]).replace(' €', '') + '</span></button>';
+    return '<button type="button" class="crow" data-edit="' + m.id + '" aria-label="Editar movimento de ' + dpt(m.data) + '"><span class="c-d">' + dpt(m.data).slice(0, 6) + '<i>' + m.data.slice(0, 2) + '</i>' + m.data.slice(2, 4) + '</span><span class="c-x">' + esc(m.descricao) + '</span><span class="c-v ' + (m.tipo === 'entrada' ? 'v-in' : 'v-out') + '">' + sg + eur(m.valor).replace(' €', '') + '</span><span class="c-s">' + eur(saldo[m.id]).replace(' €', '') + '</span></button>';
   }).join('');
   A.expData = function(){ return { titulo: 'Contabilidade · ' + (CT.mes === 'tudo' ? 'tudo' : mesNome(CT.mes)), cab: ['Data','Descrição','Tipo','Valor (€)','Saldo (€)'], linhas: vis.map(function(m){ return [dpt(m.data), m.descricao, m.tipo === 'entrada' ? 'Entrada' : 'Saída', (m.tipo === 'entrada' ? 1 : -1) * Number(m.valor), Math.round(saldo[m.id] * 100) / 100]; }) }; };
   shell('contabilidade', '<div class="row"><h1>Contabilidade</h1>' + exportMenu() + '</div>' +
