@@ -369,7 +369,7 @@ function pgProvaEdit(id){
     '<div class="panel form"><label for="pf">Pasta de fotos (Google Drive)</label><input id="pf" value="' + esc(p.fotos || '') + '" placeholder="https://drive.google.com/drive/folders/...">' +
     '<label for="pt">Tipo</label><select id="pt">' + opts(TIPOS, p.tipo === 'Trail' ? 'Trail' : 'Atletismo') + '</select>' +
     distBuilder('pd', 'Acrescentar distâncias') + '</div>' +
-    '<div class="dists">' + blocks + '</div><div id="pm"></div><button class="btn save" id="ps">Gravar alterações</button>');
+    '<div class="dists">' + blocks + '</div><div id="pm"></div><div class="cf2"><button class="btn save" id="ps">Gravar alterações</button><button class="btn danger" type="button" id="pr">Remover prova</button></div>');
   wireBuilder('pd');
   main.querySelectorAll('[data-rm]').forEach(function(btn){ btn.addEventListener('click', function(){
     var d = p.distancias.find(function(x){ return String(x._id) === btn.dataset.rm; }); if (!d) return;
@@ -382,6 +382,16 @@ function pgProvaEdit(id){
       .then(function(){ return loadData(); }).then(function(dd){ DB = dd; pgProvaEdit(id); msg(document.getElementById('pm'), 'Distância "' + d.dist + '" removida.', true); })
       .catch(function(err){ btn.disabled = false; msg(document.getElementById('pm'), 'Não foi possível remover: ' + (err.message || err)); });
   }); });
+  document.getElementById('pr').addEventListener('click', function(){
+    var btn = this, nres = DB.resultados.filter(function(r){ return r.prova === id; }).length;
+    var nins = p.distancias.reduce(function(n, d){ return n + d.inscritos.length + d.interessados.length + (d.ausentes || []).length; }, 0);
+    if (!confirm('Remover a prova "' + p.nome + '"?\n\nSerão apagadas ' + p.distancias.length + ' distância(s) e ' + nins + ' inscrições/estados.\nAlterações por gravar nesta página perdem-se.\nNão se pode desfazer.')) return;
+    if (nres && !confirm('ATENÇÃO: esta prova tem ' + nres + ' resultado(s) gravado(s), que serão apagados também.\n\nQueres mesmo remover "' + p.nome + '" e os resultados?')) return;
+    btn.disabled = true;
+    after(sbClient().from('provas').delete().eq('id', id))
+      .then(function(){ return loadData(); }).then(function(dd){ DB = dd; location.hash = '#/admin/provas'; })
+      .catch(function(err){ btn.disabled = false; msg(document.getElementById('pm'), 'Não foi possível remover: ' + (err.message || err)); });
+  });
   document.getElementById('ps').addEventListener('click', function(){
     var sb = sbClient(), pm = document.getElementById('pm'), jobs = [];
     jobs.push(after(sb.from('provas').update({ fotos: document.getElementById('pf').value.trim() || null, tipo: document.getElementById('pt').value }).eq('id', id)));
